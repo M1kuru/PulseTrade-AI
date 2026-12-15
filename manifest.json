@@ -1,8 +1,8 @@
 {
   "name": "PulseTrade AI",
   "short_name": "PulseTrade",
-  "start_url": "/PulseTrade-AI/",
-  "scope": "/PulseTrade-AI/",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
