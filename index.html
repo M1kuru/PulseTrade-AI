@@ -1616,15 +1616,27 @@
         {
           method: 'POST',
           headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ symbol: mmSym, num: 8 })
+          body: JSON.stringify({ code: mmSym, num: 8 })
         }
       ).then(r => r.json());
 
       const [tRes, bRes] = await Promise.allSettled([tickerReq, bookReq]);
+      let bookData = null;
+      if (bRes.status === 'fulfilled' && bRes.value?.ret_code === 0) {
+        const rawBook = bRes.value.data;
+        if (Array.isArray(rawBook)) {
+          const first = rawBook[0];
+          bookData = first?.books?.[0] || first || null;
+        } else if (rawBook?.books?.[0]) {
+          bookData = rawBook.books[0];
+        } else {
+          bookData = rawBook || null;
+        }
+      }
       return {
-        tickers: tRes.status === 'fulfilled' && tRes.value?.ret_code === 0 ? (tRes.value.data?.ticker_list || []) : null,
+        tickers: tRes.status === 'fulfilled' && tRes.value?.ret_code === 0 ? [...(tRes.value.data?.ticker_list || [])].sort((a, b) => Number(b.time || 0) - Number(a.time || 0)) : null,
         tickerErr: tRes.status === 'fulfilled' && tRes.value?.ret_code !== 0 ? tRes.value?.ret_msg : null,
-        book: bRes.status === 'fulfilled' && bRes.value?.ret_code === 0 ? bRes.value.data : null,
+        book: bookData,
         bookErr: bRes.status === 'fulfilled' && bRes.value?.ret_code !== 0 ? bRes.value?.ret_msg : null
       };
     }
@@ -1643,9 +1655,11 @@
       statusEl.textContent = `最終受信 ${nowStr}`;
 
       if (tape.tickers && tape.tickers.length > 0 && stockKey(stock) === state.selectedKey) {
-        const latestTick = tape.tickers[tape.tickers.length - 1];
+        const latestTick = tape.tickers[0];
+        const tickTimeMs = Number(latestTick.time || 0);
+        const lastBarMs = state.activeBars.length ? Number(state.activeBars[state.activeBars.length - 1].timestamp || 0) : 0;
         const tickPrice = Number(latestTick.price);
-        if (Number.isFinite(tickPrice) && tickPrice > 0) {
+        if (Number.isFinite(tickPrice) && tickPrice > 0 && tickTimeMs >= lastBarMs) {
           const k = stockKey(stock);
           const curQ = state.quotes[k] || {};
           const prevClose = curQ.prevClose || (state.activeBars[0]?.open ?? tickPrice);
@@ -1698,8 +1712,11 @@
       const tickEl = document.getElementById('moomooTickerBody');
       if (tape.tickers && tape.tickers.length > 0) {
         tickEl.innerHTML = tape.tickers.map((t, idx) => {
-          const d = new Date(t.time);
-          const ts = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}.${String(d.getMilliseconds()).padStart(3,'0')}`;
+          const d = new Date(Number(t.time));
+          const nowD = new Date();
+          const sameDay = d.getFullYear() === nowD.getFullYear() && d.getMonth() === nowD.getMonth() && d.getDate() === nowD.getDate();
+          const datePrefix = sameDay ? '' : `${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')} `;
+          const ts = `${datePrefix}${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}.${String(d.getMilliseconds()).padStart(3,'0')}`;
           const dir = t.dir ?? t.ticker_direction;
           const isBuy = dir === 1 || dir === 'BUY' || dir === 'UP';
           const isSell = dir === 2 || dir === 'SELL' || dir === 'DOWN';
@@ -1777,7 +1794,7 @@
       return [];
     }
 
-    async function loadActiveStockData(forceFetch = false) {
+    async function loadActiveStockData(forceFetch = false, autoRunAi = true) {
       const stock = getActiveStock();
       const cacheKey = `${state.provider}:${stockKey(stock)}:${state.timeframe}`;
       const overlay = document.getElementById('chartLoadingOverlay');
@@ -1877,7 +1894,7 @@
 
       if (state.activeBars.length > 0) {
         drawAllCharts();
-        runAiAnalysis();
+        if (autoRunAi) runAiAnalysis();
       } else {
         clearChartsAndAnalysis(errorMsg || '実際の株価データを取得できませんでした。');
         const emptyTitle = state.provider === 'yahoo'
@@ -1941,7 +1958,11 @@
         ])
           .then(([mm, tape]) => {
             if (tape.tickers && tape.tickers[0]?.price != null) {
-              mm.quote.price = Number(tape.tickers[0].price);
+              const tickMs = Number(tape.tickers[0].time || 0);
+              const lastBarMs = mm.bars.length ? Number(mm.bars[mm.bars.length - 1].timestamp || 0) : 0;
+              if (tickMs >= lastBarMs) {
+                mm.quote.price = Number(tape.tickers[0].price);
+              }
             }
             applyLiveQuoteAndBars(stock, mm.quote, mm.bars);
             renderMoomooTape(stock, tape);
@@ -3015,7 +3036,7 @@ ${recentSummary}
           document.querySelectorAll('.timeframe-btn').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
           state.hoverIndex = -1;
-          loadActiveStockData(false);
+          loadActiveStockData(false, false);
         });
       });
 
@@ -3302,7 +3323,7 @@ ${recentSummary}
         if (state.pollIntervalMs > 0) tickRealtimeUpdate();
       });
       document.getElementById('manualRefreshBtn').addEventListener('click', () => {
-        loadActiveStockData(true);
+        loadActiveStockData(true, false);
         showToast('最新データを取得しました', 'info');
       });
       document.getElementById('aiEngineSelect').addEventListener('change', e => {
