@@ -518,19 +518,20 @@
   </main>
 
   <!-- API Settings Modal -->
-  <div id="apiModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-terminal-card border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between">
+  <div id="apiModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-terminal-card border border-slate-700 rounded-2xl max-w-md w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-terminal-border shrink-0">
         <h3 class="text-base font-bold text-white flex items-center gap-2">
           <i data-lucide="key-round" class="w-4 h-4 text-cyan-400"></i>
-          Twelve Data API 設定
+          API・取得先設定
         </h3>
         <button id="closeApiModalBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
+      <div class="p-5 overflow-y-auto space-y-4 flex-1 overscroll-contain">
       <p class="text-xs text-slate-300 leading-relaxed">
-        取得先（Twelve Data / Yahoo Finance）ごとの接続設定を行います。設定はブラウザのローカルストレージにのみ保存されます。
+        取得先（Twelve Data / Moomoo証券 / Yahoo Finance）やAI分析キーの接続設定を行います。設定はブラウザのローカルストレージにのみ保存されます。
       </p>
       <div class="space-y-2">
         <label for="apiKeyInput" class="block text-xs font-medium text-slate-300">Twelve Data API Key</label>
@@ -637,7 +638,8 @@
           ※ 空欄のままでも複数の公開CORSプロキシ（corsproxy.io / allorigins / codetabs）から接続可能なURLを自動取得して使用します。
         </p>
       </div>
-      <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3.5 border-t border-terminal-border bg-terminal-card shrink-0">
         <div class="flex gap-2">
           <button id="cancelApiModalBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">キャンセル</button>
           <button id="saveApiKeyBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition">
@@ -918,6 +920,12 @@
         showToast('HTTPS環境でのみOAuthログインを利用できます', 'warn');
         return;
       }
+      const proxyInputEl = document.getElementById('moomooProxyInput');
+      if (proxyInputEl) {
+        const pUrl = proxyInputEl.value.trim().replace(/\/+$/, '');
+        state.moomooProxyUrl = pUrl;
+        saveStoredMoomooProxy(pUrl);
+      }
       state.moomooClientId = cid;
       saveStoredMoomooClientId(cid);
 
@@ -992,7 +1000,12 @@
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: body.toString()
         });
-        const data = await resp.json();
+        const rawText = await resp.text();
+        let data = null;
+        try { data = JSON.parse(rawText); } catch (_) { data = null; }
+        if (!data) {
+          throw new Error(`HTTP ${resp.status}（プロキシ先からJSONではなくHTML等が返されました。プロキシURLを確認してください）`);
+        }
         if (!resp.ok || !data.access_token) {
           throw new Error(data.error_description || data.error || `HTTP ${resp.status}`);
         }
