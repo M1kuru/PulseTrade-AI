@@ -243,8 +243,12 @@
 
           <div class="flex flex-wrap items-baseline gap-4 md:text-right">
             <div>
-              <div id="activePrice" class="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-white">¥3,351.00</div>
-              <div id="activeChange" class="text-sm font-mono tabular-nums font-medium text-emerald-400">+24.00 (+0.72%)</div>
+              <div id="activePrice" class="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-white">--</div>
+              <div id="activeChange" class="text-sm font-mono tabular-nums font-medium text-slate-400">実データ未取得</div>
+              <div id="activeSessionBadge" class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                <span>セッション確認中</span>
+              </div>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-left border-t border-terminal-border pt-3 md:border-t-0 md:pt-0 md:border-l md:pl-4 w-full md:w-auto text-xs">
               <div>
@@ -1156,33 +1160,88 @@
       return Number(vol).toLocaleString('ja-JP');
     }
 
-    function updateMarketStatuses() {
-      const now = new Date();
-      const jstStr = now.toLocaleString('en-US', { timeZone: 'Asia/Tokyo', hour12: false });
-      const jst = new Date(jstStr);
-      const jDay = jst.getDay();
-      const jMin = jst.getHours() * 60 + jst.getMinutes();
-      const tseOpen = jDay >= 1 && jDay <= 5 && ((jMin >= 540 && jMin < 690) || (jMin >= 750 && jMin < 930));
-      setMarketBadge('statusTSE', tseOpen, jDay >= 1 && jDay <= 5 && jMin >= 690 && jMin < 750 ? '昼休み' : null);
+    function getMarketSessionInfo(stock, now = new Date()) {
+      if (!stock || stock.market === 'TSE') {
+        const jstStr = now.toLocaleString('en-US', { timeZone: 'Asia/Tokyo', hour12: false });
+        const jst = new Date(jstStr);
+        const jDay = jst.getDay();
+        const jMin = jst.getHours() * 60 + jst.getMinutes();
+        const jTime = `${String(jst.getHours()).padStart(2, '0')}:${String(jst.getMinutes()).padStart(2, '0')} JST`;
+        if (jDay >= 1 && jDay <= 5) {
+          if (jMin >= 540 && jMin < 690) return { key: 'tse_am', label: `東証 前場 (${jTime})`, tone: 'emerald' };
+          if (jMin >= 690 && jMin < 750) return { key: 'tse_lunch', label: `東証 昼休み (${jTime})`, tone: 'amber' };
+          if (jMin >= 750 && jMin < 930) return { key: 'tse_pm', label: `東証 後場 (${jTime})`, tone: 'emerald' };
+        }
+        return { key: 'tse_closed', label: `東証 休場 (${jTime})`, tone: 'slate' };
+      }
 
       const nyStr = now.toLocaleString('en-US', { timeZone: 'America/New_York', hour12: false });
       const ny = new Date(nyStr);
       const nDay = ny.getDay();
       const nMin = ny.getHours() * 60 + ny.getMinutes();
-      const usOpen = nDay >= 1 && nDay <= 5 && nMin >= 570 && nMin < 960;
-      const usPre = nDay >= 1 && nDay <= 5 && nMin >= 240 && nMin < 570;
-      setMarketBadge('statusNASDAQ', usOpen, usPre ? 'プレ' : null);
-      setMarketBadge('statusNYSE', usOpen, usPre ? 'プレ' : null);
+      const etTime = `${String(ny.getHours()).padStart(2, '0')}:${String(ny.getMinutes()).padStart(2, '0')} ET`;
+
+      if (nDay >= 1 && nDay <= 5 && nMin >= 570 && nMin < 960) {
+        return { key: 'us_regular', label: `23時間取引: レギュラー市場 (${etTime})`, shortLabel: '取引中', tone: 'emerald' };
+      }
+      if (nDay >= 1 && nDay <= 5 && nMin >= 240 && nMin < 570) {
+        return { key: 'us_pre', label: `23時間取引: プレマーケット (${etTime})`, shortLabel: 'プレ', tone: 'amber' };
+      }
+      if (nDay >= 1 && nDay <= 5 && nMin >= 960 && nMin < 1200) {
+        return { key: 'us_after', label: `23時間取引: アフターマーケット (${etTime})`, shortLabel: 'アフター', tone: 'purple' };
+      }
+      const isOvernight =
+        (nDay === 0 && nMin >= 1200) ||
+        (nDay >= 1 && nDay <= 4 && (nMin >= 1200 || nMin < 240)) ||
+        (nDay === 5 && nMin < 240);
+      if (isOvernight) {
+        return { key: 'us_night', label: `23時間取引: オーバーナイト夜間 (${etTime})`, shortLabel: '夜間23h', tone: 'cyan' };
+      }
+      return { key: 'us_closed', label: `23時間取引: 休場・週末 (${etTime})`, shortLabel: '休場', tone: 'slate' };
     }
 
-    function setMarketBadge(id, isOpen, midLabel) {
+    function updateActiveSessionBadge(stock) {
+      const el = document.getElementById('activeSessionBadge');
+      if (!el) return;
+      const info = getMarketSessionInfo(stock);
+      const toneStyles = {
+        emerald: ['bg-emerald-500/15 text-emerald-300 border-emerald-500/30', 'bg-emerald-400'],
+        amber: ['bg-amber-500/15 text-amber-300 border-amber-500/30', 'bg-amber-400'],
+        purple: ['bg-purple-500/15 text-purple-300 border-purple-500/30', 'bg-purple-400'],
+        cyan: ['bg-cyan-500/15 text-cyan-300 border-cyan-500/30', 'bg-cyan-400'],
+        slate: ['bg-slate-800 text-slate-400 border-slate-700', 'bg-slate-500']
+      };
+      const [wrapCls, dotCls] = toneStyles[info.tone] || toneStyles.slate;
+      el.className = `mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${wrapCls}`;
+      el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span><span>${info.label}</span>`;
+    }
+
+    function updateMarketStatuses() {
+      const now = new Date();
+      const jstInfo = getMarketSessionInfo({ market: 'TSE' }, now);
+      setMarketBadge('statusTSE', jstInfo.tone === 'emerald', jstInfo.tone === 'amber' ? '昼休み' : null, jstInfo.tone);
+
+      const usInfo = getMarketSessionInfo({ market: 'NASDAQ' }, now);
+      setMarketBadge('statusNASDAQ', usInfo.tone === 'emerald', usInfo.shortLabel !== '休場' ? usInfo.shortLabel : null, usInfo.tone);
+      setMarketBadge('statusNYSE', usInfo.tone === 'emerald', usInfo.shortLabel !== '休場' ? usInfo.shortLabel : null, usInfo.tone);
+
+      const activeStock = getActiveStock();
+      if (activeStock) updateActiveSessionBadge(activeStock);
+    }
+
+    function setMarketBadge(id, isOpen, midLabel, tone = 'slate') {
       const el = document.getElementById(id);
       if (!el) return;
       if (isOpen) {
         el.className = 'px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
         el.textContent = '取引中';
       } else if (midLabel) {
-        el.className = 'px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        const cls = tone === 'cyan'
+          ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+          : tone === 'purple'
+            ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+            : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        el.className = `px-1.5 py-0.5 rounded text-[10px] font-medium border ${cls}`;
         el.textContent = midLabel;
       } else {
         el.className = 'px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700';
@@ -1405,7 +1464,7 @@
     async function fetchYahooFinance(stock, tf) {
       const cfg = TIMEFRAME_CONFIG[tf];
       const yfSym = toYahooSymbol(stock);
-      const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yfSym)}?interval=${cfg.yfInterval}&range=${cfg.yfRange}`;
+      const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yfSym)}?interval=${cfg.yfInterval}&range=${cfg.yfRange}&includePrePost=true`;
       const json = await fetchWithProxyRotation(targetUrl);
       const result = json?.chart?.result?.[0];
       if (!result) {
@@ -1442,7 +1501,9 @@
 
       const meta = result.meta || {};
       const lastBar = bars[bars.length - 1];
-      const price = meta.regularMarketPrice ?? lastBar.close;
+      const regTimeMs = (meta.regularMarketTime || 0) * 1000;
+      const useExtendedPrice = stock.market !== 'TSE' && lastBar.timestamp > regTimeMs;
+      const price = useExtendedPrice ? lastBar.close : (meta.regularMarketPrice ?? lastBar.close);
       const prevClose = meta.chartPreviousClose ?? meta.previousClose ?? bars[0].open;
       const change = price - prevClose;
       const pct = prevClose ? (change / prevClose) * 100 : 0;
@@ -1474,7 +1535,9 @@
       const mmSym = toMoomooSymbol(stock);
       const tomorrow = new Date(Date.now() + 86400000);
       const endStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-      const url = moomooEndpoint(`/api/v1.0/quote/${encodeURIComponent(mmSym)}/history-kline?end=${endStr}&ktype=${cfg.mmKtype}&num=${cfg.mmNum}&autype=1`);
+      const isUsIntraday = stock.market !== 'TSE' && [1, 6, 26, 8, 9].includes(cfg.mmKtype);
+      const extParam = isUsIntraday ? '&extended_time=2' : '';
+      const url = moomooEndpoint(`/api/v1.0/quote/${encodeURIComponent(mmSym)}/history-kline?end=${endStr}&ktype=${cfg.mmKtype}&num=${cfg.mmNum}&autype=1${extParam}`);
 
       let resp = await fetch(url, {
         headers: {
@@ -1578,6 +1641,22 @@
       const statusEl = document.getElementById('moomooTapeStatus');
       const nowStr = new Date().toLocaleTimeString('ja-JP', { hour12: false });
       statusEl.textContent = `最終受信 ${nowStr}`;
+
+      if (tape.tickers && tape.tickers.length > 0 && stockKey(stock) === state.selectedKey) {
+        const latestTick = tape.tickers[tape.tickers.length - 1];
+        const tickPrice = Number(latestTick.price);
+        if (Number.isFinite(tickPrice) && tickPrice > 0) {
+          const k = stockKey(stock);
+          const curQ = state.quotes[k] || {};
+          const prevClose = curQ.prevClose || (state.activeBars[0]?.open ?? tickPrice);
+          const chg = tickPrice - prevClose;
+          const pct = prevClose ? (chg / prevClose) * 100 : 0;
+          if (curQ.price !== tickPrice) {
+            const updatedQ = { ...curQ, price: tickPrice, change: chg, percent_change: pct };
+            applyLiveQuoteAndBars(stock, updatedQ, null);
+          }
+        }
+      }
 
       // Render Order Book
       const bookEl = document.getElementById('moomooOrderBookBody');
@@ -1946,6 +2025,7 @@
       document.getElementById('statHigh').textContent = formatPrice(q.high ?? lastBar?.high, stock.currency);
       document.getElementById('statLow').textContent = formatPrice(q.low ?? lastBar?.low, stock.currency);
       document.getElementById('statVolume').textContent = formatVolume(q.volume ?? lastBar?.volume);
+      updateActiveSessionBadge(stock);
     }
 
     function renderWatchlist() {
@@ -1996,6 +2076,31 @@
           loadActiveStockData(false);
         });
 
+        const actionsWrap = document.createElement('div');
+        actionsWrap.className = 'flex items-center gap-0.5 shrink-0';
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.title = `${stock.name} を上へ移動`;
+        upBtn.className = 'p-1 rounded text-slate-500 hover:text-blue-300 hover:bg-blue-500/10 transition disabled:opacity-25';
+        upBtn.innerHTML = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>';
+        upBtn.disabled = filtered.indexOf(stock) === 0;
+        upBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          moveStockInWatchlist(k, -1);
+        });
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.title = `${stock.name} を下へ移動`;
+        downBtn.className = 'p-1 rounded text-slate-500 hover:text-blue-300 hover:bg-blue-500/10 transition disabled:opacity-25';
+        downBtn.innerHTML = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+        downBtn.disabled = filtered.indexOf(stock) === filtered.length - 1;
+        downBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          moveStockInWatchlist(k, 1);
+        });
+
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.title = `${stock.name} を削除`;
@@ -2006,10 +2111,58 @@
           removeStockFromWatchlist(k, stock.name);
         });
 
+        row.draggable = true;
+        row.addEventListener('dragstart', e => {
+          e.dataTransfer.setData('text/plain', k);
+          row.classList.add('opacity-50');
+        });
+        row.addEventListener('dragend', () => row.classList.remove('opacity-50'));
+        row.addEventListener('dragover', e => {
+          e.preventDefault();
+          row.classList.add('border-blue-400');
+        });
+        row.addEventListener('dragleave', () => row.classList.remove('border-blue-400'));
+        row.addEventListener('drop', e => {
+          e.preventDefault();
+          row.classList.remove('border-blue-400');
+          const fromKey = e.dataTransfer.getData('text/plain');
+          if (fromKey && fromKey !== k) reorderStockByKeys(fromKey, k);
+        });
+
+        actionsWrap.appendChild(upBtn);
+        actionsWrap.appendChild(downBtn);
+        actionsWrap.appendChild(delBtn);
+
         row.appendChild(selectBtn);
-        row.appendChild(delBtn);
+        row.appendChild(actionsWrap);
         container.appendChild(row);
       });
+    }
+
+    function moveStockInWatchlist(key, delta) {
+      const visible = state.stocks.filter(s => state.marketFilter === 'ALL' || s.market === state.marketFilter);
+      const visIdx = visible.findIndex(s => stockKey(s) === key);
+      const targetVisIdx = visIdx + delta;
+      if (visIdx < 0 || targetVisIdx < 0 || targetVisIdx >= visible.length) return;
+      const targetKey = stockKey(visible[targetVisIdx]);
+      const idxA = state.stocks.findIndex(s => stockKey(s) === key);
+      const idxB = state.stocks.findIndex(s => stockKey(s) === targetKey);
+      if (idxA < 0 || idxB < 0) return;
+      const tmp = state.stocks[idxA];
+      state.stocks[idxA] = state.stocks[idxB];
+      state.stocks[idxB] = tmp;
+      saveStoredWatchlist(state.stocks);
+      renderWatchlist();
+    }
+
+    function reorderStockByKeys(fromKey, toKey) {
+      const fromIdx = state.stocks.findIndex(s => stockKey(s) === fromKey);
+      const toIdx = state.stocks.findIndex(s => stockKey(s) === toKey);
+      if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+      const [moved] = state.stocks.splice(fromIdx, 1);
+      state.stocks.splice(toIdx, 0, moved);
+      saveStoredWatchlist(state.stocks);
+      renderWatchlist();
     }
 
     function removeStockFromWatchlist(key, label) {
