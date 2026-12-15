@@ -1569,22 +1569,34 @@
       }
 
       const volScale = Math.pow(10, json?.data?.volume_precision || 0);
-      const bars = list.map(item => ({
+      const mapped = list.map(item => ({
         datetime: formatTimestamp(item.time_key, tf),
         timestamp: item.time_key,
         open: Number(item.open),
         high: Number(item.high),
         low: Number(item.low),
         close: Number(item.close),
-        volume: Math.round((Number(item.volume) || 0) / volScale)
-      }));
+        volume: Math.round((Number(item.volume) || 0) / volScale),
+        _raw: item
+      })).filter(b =>
+        Number.isFinite(b.open) && b.open > 0 &&
+        Number.isFinite(b.high) && b.high > 0 &&
+        Number.isFinite(b.low) && b.low > 0 &&
+        Number.isFinite(b.close) && b.close > 0
+      );
+      if (!mapped.length) {
+        throw new Error('Moomoo証券から有効な価格バーが得られませんでした');
+      }
 
-      const lastItem = list[list.length - 1];
+      const lastItem = mapped[mapped.length - 1]._raw;
+      const bars = mapped.map(({ _raw, ...rest }) => rest);
       const lastBar = bars[bars.length - 1];
-      const prevClose = Number(lastItem.last_close) || bars[0].open;
+      const rawLastClose = Number(lastItem?.last_close);
+      const prevClose = (Number.isFinite(rawLastClose) && rawLastClose > 0) ? rawLastClose : bars[0].open;
       const price = lastBar.close;
-      const change = price - prevClose;
-      const pct = lastItem.change_rate != null ? Number(lastItem.change_rate) : (prevClose ? (change / prevClose) * 100 : 0);
+      const change = Number.isFinite(price - prevClose) ? (price - prevClose) : 0;
+      const rawRate = lastItem?.change_rate != null ? Number(lastItem.change_rate) : NaN;
+      const pct = Number.isFinite(rawRate) ? rawRate : (prevClose ? (change / prevClose) * 100 : 0);
 
       return {
         bars,
@@ -2032,7 +2044,7 @@
 
       document.getElementById('activePrice').textContent = price != null ? formatPrice(price, stock.currency) : '--';
       const chgEl = document.getElementById('activeChange');
-      if (change != null && pct != null) {
+      if (Number.isFinite(change) && Number.isFinite(pct)) {
         chgEl.className = `text-sm font-mono tabular-nums font-medium ${isUp ? 'text-emerald-400' : 'text-rose-400'}`;
         const sign = isUp ? '+' : '';
         const chgFormatted = stock.currency === 'JPY' ? change.toFixed(1) : change.toFixed(2);
