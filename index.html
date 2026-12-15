@@ -575,6 +575,15 @@
           </div>
         </div>
         <div class="space-y-1">
+          <label for="moomooProxyInput" class="block text-[11px] text-slate-400">Moomoo API 中継プロキシURL（CORS対策・Cloudflare Workers等）</label>
+          <input
+            id="moomooProxyInput"
+            type="text"
+            placeholder="例: https://moomoo-proxy.〇〇.workers.dev"
+            class="w-full bg-terminal-bg border border-terminal-border focus:border-orange-500 rounded-lg px-3 py-1.5 text-xs text-white font-mono outline-none"
+          />
+        </div>
+        <div class="space-y-1">
           <label for="moomooTokenInput" class="block text-[11px] text-slate-400">Moomoo証券 OpenAPI Access Token（Bearer・自動取得または手動入力）</label>
           <input
             id="moomooTokenInput"
@@ -735,6 +744,7 @@
       moomooClientId: '',
       moomooRefreshToken: '',
       moomooTokenExpiresAt: 0,
+      moomooProxyUrl: '',
       aiProvider: 'gemini', // 'gemini' | 'openai'
       geminiKey: '',
       openaiKey: '',
@@ -838,6 +848,22 @@
         if (ts) localStorage.setItem('moomoo_token_expires_at', String(ts));
         else localStorage.removeItem('moomoo_token_expires_at');
       } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredMoomooProxy() {
+      try { return localStorage.getItem('moomoo_proxy_url') || ''; } catch (e) { return ''; }
+    }
+
+    function saveStoredMoomooProxy(url) {
+      try {
+        if (url) localStorage.setItem('moomoo_proxy_url', url);
+        else localStorage.removeItem('moomoo_proxy_url');
+      } catch (e) { /* ignore */ }
+    }
+
+    function moomooEndpoint(path) {
+      const base = (state.moomooProxyUrl || '').trim().replace(/\/+$/, '') || 'https://webapi.moomoo.com';
+      return `${base}${path}`;
     }
 
     function getMoomooRedirectUri() {
@@ -961,7 +987,7 @@
           redirect_uri: getMoomooRedirectUri(),
           code_verifier: codeVerifier
         });
-        const resp = await fetch('https://webapi.moomoo.com/oauth2/token', {
+        const resp = await fetch(moomooEndpoint('/oauth2/token'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: body.toString()
@@ -997,7 +1023,7 @@
           refresh_token: state.moomooRefreshToken,
           client_id: state.moomooClientId
         });
-        const resp = await fetch('https://webapi.moomoo.com/oauth2/token', {
+        const resp = await fetch(moomooEndpoint('/oauth2/token'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: body.toString()
@@ -1435,7 +1461,7 @@
       const mmSym = toMoomooSymbol(stock);
       const tomorrow = new Date(Date.now() + 86400000);
       const endStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-      const url = `https://webapi.moomoo.com/api/v1.0/quote/${encodeURIComponent(mmSym)}/history-kline?end=${endStr}&ktype=${cfg.mmKtype}&num=${cfg.mmNum}&autype=1`;
+      const url = moomooEndpoint(`/api/v1.0/quote/${encodeURIComponent(mmSym)}/history-kline?end=${endStr}&ktype=${cfg.mmKtype}&num=${cfg.mmNum}&autype=1`);
 
       let resp = await fetch(url, {
         headers: {
@@ -1505,12 +1531,12 @@
       const headers = { 'Authorization': `Bearer ${state.moomooToken}` };
 
       const tickerReq = fetch(
-        `https://webapi.moomoo.com/api/v1.0/quote/${encodeURIComponent(mmSym)}/rt-ticker?num=30`,
+        moomooEndpoint(`/api/v1.0/quote/${encodeURIComponent(mmSym)}/rt-ticker?num=30`),
         { headers }
       ).then(r => r.json());
 
       const bookReq = fetch(
-        'https://webapi.moomoo.com/api/v1.0/quote/order-book',
+        moomooEndpoint('/api/v1.0/quote/order-book'),
         {
           method: 'POST',
           headers: { ...headers, 'Content-Type': 'application/json' },
@@ -3127,6 +3153,7 @@ ${recentSummary}
       const populateApiModalFields = () => {
         document.getElementById('apiKeyInput').value = state.apiKey;
         document.getElementById('moomooClientIdInput').value = state.moomooClientId;
+        document.getElementById('moomooProxyInput').value = state.moomooProxyUrl;
         document.getElementById('moomooTokenInput').value = state.moomooToken;
         document.getElementById('geminiKeyInput').value = state.geminiKey;
         document.getElementById('openaiKeyInput').value = state.openaiKey;
@@ -3153,18 +3180,21 @@ ${recentSummary}
       document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
         const key = document.getElementById('apiKeyInput').value.trim();
         const mmCid = document.getElementById('moomooClientIdInput').value.trim();
+        const mmProxy = document.getElementById('moomooProxyInput').value.trim().replace(/\/+$/, '');
         const mmToken = document.getElementById('moomooTokenInput').value.trim();
         const gKey = document.getElementById('geminiKeyInput').value.trim();
         const oKey = document.getElementById('openaiKeyInput').value.trim();
         const proxy = document.getElementById('yfProxyInput').value.trim();
         state.apiKey = key;
         state.moomooClientId = mmCid;
+        state.moomooProxyUrl = mmProxy;
         state.moomooToken = mmToken;
         state.geminiKey = gKey;
         state.openaiKey = oKey;
         state.yfProxyUrl = proxy;
         saveStoredApiKey(key);
         saveStoredMoomooClientId(mmCid);
+        saveStoredMoomooProxy(mmProxy);
         saveStoredMoomooToken(mmToken);
         saveStoredGeminiKey(gKey);
         saveStoredOpenaiKey(oKey);
@@ -3223,6 +3253,7 @@ ${recentSummary}
       state.provider = loadStoredProvider();
       state.apiKey = loadStoredApiKey();
       state.moomooClientId = loadStoredMoomooClientId();
+      state.moomooProxyUrl = loadStoredMoomooProxy();
       state.moomooToken = loadStoredMoomooToken();
       state.moomooRefreshToken = loadStoredMoomooRefreshToken();
       state.moomooTokenExpiresAt = loadStoredMoomooExpiresAt();
