@@ -149,6 +149,16 @@
           <i data-lucide="key-round" class="w-3.5 h-3.5 text-cyan-400"></i>
           <span>API設定</span>
         </button>
+
+        <!-- Account / Sync Button -->
+        <button
+          id="openAccountModalBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+        >
+          <i data-lucide="user-circle-2" class="w-3.5 h-3.5 text-indigo-400"></i>
+          <span id="accountBtnLabel">アカウント</span>
+        </button>
       </div>
     </div>
 
@@ -654,6 +664,66 @@
     </div>
   </div>
 
+  <!-- Account & Cloud Sync Modal -->
+  <div id="accountModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-terminal-card border border-slate-700 rounded-2xl max-w-md w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-terminal-border shrink-0">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="user-circle-2" class="w-4 h-4 text-indigo-400"></i>
+          アカウント・設定引き継ぎ
+        </h3>
+        <button id="closeAccountModalBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 flex-1 overscroll-contain">
+        <p class="text-xs text-slate-300 leading-relaxed">
+          同一アカウントでログインすると、ウォッチリスト（並べ替え順含む）と各種API設定を引き継げます。他端末とも同期する場合はクラウド同期URL（Cloudflare Workers + KV）を設定してください。
+        </p>
+
+        <div id="accountLoggedOutView" class="space-y-3">
+          <div class="grid grid-cols-2 gap-1 bg-terminal-bg p-1 rounded-lg border border-terminal-border">
+            <button id="authTabLogin" type="button" class="py-1.5 rounded-md text-xs font-semibold bg-indigo-600 text-white transition">ログイン</button>
+            <button id="authTabRegister" type="button" class="py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition">新規アカウント作成</button>
+          </div>
+          <div class="space-y-1">
+            <label for="authUserIdInput" class="block text-xs font-medium text-slate-300">ユーザーID</label>
+            <input id="authUserIdInput" type="text" placeholder="例: mikuru_trade" class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none" />
+          </div>
+          <div class="space-y-1">
+            <label for="authPasswordInput" class="block text-xs font-medium text-slate-300">パスワード</label>
+            <input id="authPasswordInput" type="password" placeholder="6文字以上を推奨" class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none" />
+          </div>
+          <div class="space-y-1 pt-1 border-t border-terminal-border">
+            <label for="authSyncUrlInput" class="block text-xs font-medium text-slate-300">クラウド同期サーバーURL（任意・別端末引き継ぎ用）</label>
+            <input id="authSyncUrlInput" type="text" placeholder="例: https://pulsetrade-sync.〇〇.workers.dev" class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-1.5 text-xs text-white font-mono outline-none" />
+            <p class="text-[11px] text-slate-400">※ 空欄時はこのブラウザ内のローカルアカウントとして保存されます。</p>
+          </div>
+          <button id="authSubmitBtn" type="button" class="w-full py-2.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+            ログインして設定を引き継ぐ
+          </button>
+        </div>
+
+        <div id="accountLoggedInView" class="hidden space-y-3">
+          <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs text-indigo-300 font-semibold" id="accountSignedInUser">@user</div>
+              <div class="text-[11px] text-slate-400" id="accountSyncModeLabel">ローカル保存</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">ログイン中</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="syncPushBtn" type="button" class="py-2 px-3 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition">今すぐ保存（同期）</button>
+            <button id="syncPullBtn" type="button" class="py-2 px-3 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">最新を再読込</button>
+          </div>
+          <button id="authLogoutBtn" type="button" class="w-full py-2 rounded-lg text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition">
+            ログアウト
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
 
@@ -751,6 +821,10 @@
       moomooRefreshToken: '',
       moomooTokenExpiresAt: 0,
       moomooProxyUrl: '',
+      accountUser: '',
+      accountAuthHash: '',
+      accountSyncUrl: '',
+      authMode: 'login',
       aiProvider: 'gemini', // 'gemini' | 'openai'
       geminiKey: '',
       openaiKey: '',
@@ -810,6 +884,227 @@
 
     function saveStoredWatchlist(list) {
       try { localStorage.setItem('stock_watchlist_v1', JSON.stringify(list)); } catch (e) { /* ignore */ }
+      if (typeof scheduleAccountSync === 'function') scheduleAccountSync();
+    }
+
+    function loadStoredAccountSession() {
+      try {
+        const raw = localStorage.getItem('pulsetrade_session_v1');
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+
+    function saveStoredAccountSession(sess) {
+      try {
+        if (sess && sess.userId) localStorage.setItem('pulsetrade_session_v1', JSON.stringify(sess));
+        else localStorage.removeItem('pulsetrade_session_v1');
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadLocalAccountsMap() {
+      try {
+        const raw = localStorage.getItem('pulsetrade_accounts_v1');
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) { return {}; }
+    }
+
+    function saveLocalAccountsMap(map) {
+      try { localStorage.setItem('pulsetrade_accounts_v1', JSON.stringify(map)); } catch (e) { /* ignore */ }
+    }
+
+    async function hashAccountCredentials(userId, password) {
+      const data = new TextEncoder().encode(`pulsetrade_v1:${userId.toLowerCase()}:${password}`);
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function buildUserSyncPayload() {
+      return {
+        stocks: state.stocks,
+        provider: state.provider,
+        apiKey: state.apiKey,
+        moomooClientId: state.moomooClientId,
+        moomooProxyUrl: state.moomooProxyUrl,
+        moomooToken: state.moomooToken,
+        moomooRefreshToken: state.moomooRefreshToken,
+        moomooTokenExpiresAt: state.moomooTokenExpiresAt,
+        aiProvider: state.aiProvider,
+        geminiKey: state.geminiKey,
+        openaiKey: state.openaiKey,
+        yfProxyUrl: state.yfProxyUrl,
+        updatedAt: Date.now()
+      };
+    }
+
+    function applyUserSyncPayload(p) {
+      if (!p || typeof p !== 'object') return;
+      if (Array.isArray(p.stocks) && p.stocks.length > 0) {
+        state.stocks = p.stocks;
+        try { localStorage.setItem('stock_watchlist_v1', JSON.stringify(p.stocks)); } catch (e) {}
+        state.selectedKey = stockKey(state.stocks[0]);
+      }
+      if (p.provider) { state.provider = p.provider; saveStoredProvider(p.provider); }
+      if (typeof p.apiKey === 'string') { state.apiKey = p.apiKey; saveStoredApiKey(p.apiKey); }
+      if (typeof p.moomooClientId === 'string') { state.moomooClientId = p.moomooClientId; saveStoredMoomooClientId(p.moomooClientId); }
+      if (typeof p.moomooProxyUrl === 'string') { state.moomooProxyUrl = p.moomooProxyUrl; saveStoredMoomooProxy(p.moomooProxyUrl); }
+      if (typeof p.moomooToken === 'string') { state.moomooToken = p.moomooToken; saveStoredMoomooToken(p.moomooToken); }
+      if (typeof p.moomooRefreshToken === 'string') { state.moomooRefreshToken = p.moomooRefreshToken; saveStoredMoomooRefreshToken(p.moomooRefreshToken); }
+      if (p.moomooTokenExpiresAt != null) { state.moomooTokenExpiresAt = Number(p.moomooTokenExpiresAt) || 0; saveStoredMoomooExpiresAt(state.moomooTokenExpiresAt); }
+      if (p.aiProvider) { state.aiProvider = p.aiProvider; saveStoredAiProvider(p.aiProvider); }
+      if (typeof p.geminiKey === 'string') { state.geminiKey = p.geminiKey; saveStoredGeminiKey(p.geminiKey); }
+      if (typeof p.openaiKey === 'string') { state.openaiKey = p.openaiKey; saveStoredOpenaiKey(p.openaiKey); }
+      if (typeof p.yfProxyUrl === 'string') { state.yfProxyUrl = p.yfProxyUrl; saveStoredYfProxy(p.yfProxyUrl); }
+
+      const provSel = document.getElementById('providerSelect');
+      if (provSel) provSel.value = state.provider;
+      const aiSel = document.getElementById('aiEngineSelect');
+      if (aiSel) aiSel.value = state.aiProvider;
+      state.seriesCache = {};
+      state.aiCache = {};
+      updateMoomooOAuthUi();
+      updateConnectionBadge();
+      renderWatchlist();
+      loadActiveStockData(true, true);
+    }
+
+    function updateAccountUi() {
+      const btnLbl = document.getElementById('accountBtnLabel');
+      const outView = document.getElementById('accountLoggedOutView');
+      const inView = document.getElementById('accountLoggedInView');
+      const userEl = document.getElementById('accountSignedInUser');
+      const modeEl = document.getElementById('accountSyncModeLabel');
+      if (state.accountUser) {
+        if (btnLbl) btnLbl.textContent = `@${state.accountUser}`;
+        if (outView) outView.classList.add('hidden');
+        if (inView) inView.classList.remove('hidden');
+        if (userEl) userEl.textContent = `@${state.accountUser}`;
+        if (modeEl) modeEl.textContent = state.accountSyncUrl ? `クラウド同期: ${state.accountSyncUrl}` : 'このブラウザのローカルアカウント';
+      } else {
+        if (btnLbl) btnLbl.textContent = 'アカウント';
+        if (outView) outView.classList.remove('hidden');
+        if (inView) inView.classList.add('hidden');
+      }
+    }
+
+    let _syncTimer = null;
+    function scheduleAccountSync() {
+      if (!state.accountUser || !state.accountAuthHash) return;
+      if (_syncTimer) clearTimeout(_syncTimer);
+      _syncTimer = setTimeout(() => { pushAccountSync(true); }, 800);
+    }
+
+    async function pushAccountSync(silent = false) {
+      if (!state.accountUser || !state.accountAuthHash) return;
+      const payload = buildUserSyncPayload();
+      if (state.accountSyncUrl) {
+        try {
+          const resp = await fetch(`${state.accountSyncUrl.replace(/\/+$/, '')}/sync`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'save', userId: state.accountUser, authHash: state.accountAuthHash, payload })
+          });
+          const data = await resp.json();
+          if (!resp.ok || data.error) throw new Error(data.error || `HTTP ${resp.status}`);
+          if (!silent) showToast('クラウドへ設定とウォッチリストを保存しました', 'success');
+        } catch (err) {
+          if (!silent) showToast(`クラウド保存エラー: ${err.message}`, 'warn');
+        }
+      } else {
+        const map = loadLocalAccountsMap();
+        if (map[state.accountUser]) {
+          map[state.accountUser].payload = payload;
+          saveLocalAccountsMap(map);
+          if (!silent) showToast('アカウント設定を保存しました', 'success');
+        }
+      }
+    }
+
+    async function pullAccountSync(silent = false) {
+      if (!state.accountUser || !state.accountAuthHash) return;
+      if (state.accountSyncUrl) {
+        try {
+          const resp = await fetch(`${state.accountSyncUrl.replace(/\/+$/, '')}/sync`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'login', userId: state.accountUser, authHash: state.accountAuthHash })
+          });
+          const data = await resp.json();
+          if (!resp.ok || data.error) throw new Error(data.error || `HTTP ${resp.status}`);
+          if (data.payload) applyUserSyncPayload(data.payload);
+          if (!silent) showToast('クラウドから最新設定を読み込みました', 'success');
+        } catch (err) {
+          if (!silent) showToast(`クラウド読込エラー: ${err.message}`, 'warn');
+        }
+      } else {
+        const map = loadLocalAccountsMap();
+        if (map[state.accountUser]?.payload) {
+          applyUserSyncPayload(map[state.accountUser].payload);
+          if (!silent) showToast('アカウント設定を再読み込みしました', 'success');
+        }
+      }
+    }
+
+    async function submitAccountAuth() {
+      const userId = document.getElementById('authUserIdInput').value.trim();
+      const password = document.getElementById('authPasswordInput').value;
+      const syncUrl = document.getElementById('authSyncUrlInput').value.trim().replace(/\/+$/, '');
+      if (!userId || !password) {
+        showToast('ユーザーIDとパスワードを入力してください', 'warn');
+        return;
+      }
+      const authHash = await hashAccountCredentials(userId, password);
+      const isReg = state.authMode === 'register';
+
+      if (syncUrl) {
+        try {
+          const body = {
+            action: isReg ? 'register' : 'login',
+            userId,
+            authHash,
+            payload: isReg ? buildUserSyncPayload() : undefined
+          };
+          const resp = await fetch(`${syncUrl}/sync`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+          const data = await resp.json();
+          if (!resp.ok || data.error) throw new Error(data.error || `HTTP ${resp.status}`);
+          state.accountUser = userId;
+          state.accountAuthHash = authHash;
+          state.accountSyncUrl = syncUrl;
+          saveStoredAccountSession({ userId, authHash, syncUrl });
+          if (!isReg && data.payload) applyUserSyncPayload(data.payload);
+          updateAccountUi();
+          document.getElementById('accountModal').classList.add('hidden');
+          showToast(isReg ? `@${userId} を作成してクラウド同期を開始しました` : `@${userId} でログインし設定を引き継ぎました`, 'success');
+        } catch (err) {
+          showToast(`認証エラー: ${err.message}`, 'warn');
+        }
+      } else {
+        const map = loadLocalAccountsMap();
+        if (isReg) {
+          if (map[userId]) {
+            showToast('同じユーザーIDがすでに存在します', 'warn');
+            return;
+          }
+          map[userId] = { authHash, payload: buildUserSyncPayload() };
+          saveLocalAccountsMap(map);
+        } else {
+          if (!map[userId] || map[userId].authHash !== authHash) {
+            showToast('ユーザーIDまたはパスワードが一致しません', 'warn');
+            return;
+          }
+          if (map[userId].payload) applyUserSyncPayload(map[userId].payload);
+        }
+        state.accountUser = userId;
+        state.accountAuthHash = authHash;
+        state.accountSyncUrl = '';
+        saveStoredAccountSession({ userId, authHash, syncUrl: '' });
+        updateAccountUi();
+        document.getElementById('accountModal').classList.add('hidden');
+        showToast(isReg ? `@${userId} を作成しました` : `@${userId} でログインし設定を引き継ぎました`, 'success');
+      }
     }
 
     function loadStoredMoomooToken() {
@@ -3404,11 +3699,47 @@ ${recentSummary}
         updateConnectionBadge();
         closeModal();
         loadActiveStockData(true);
+        scheduleAccountSync();
         showToast('接続設定を保存しました', 'success');
       });
       document.getElementById('emptyOpenApiBtn').addEventListener('click', () => {
         populateApiModalFields();
         apiModal.classList.remove('hidden');
+      });
+
+      const accountModal = document.getElementById('accountModal');
+      const setAuthTab = mode => {
+        state.authMode = mode;
+        const lBtn = document.getElementById('authTabLogin');
+        const rBtn = document.getElementById('authTabRegister');
+        const subBtn = document.getElementById('authSubmitBtn');
+        if (mode === 'login') {
+          lBtn.className = 'py-1.5 rounded-md text-xs font-semibold bg-indigo-600 text-white transition';
+          rBtn.className = 'py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition';
+          subBtn.textContent = 'ログインして設定を引き継ぐ';
+        } else {
+          rBtn.className = 'py-1.5 rounded-md text-xs font-semibold bg-indigo-600 text-white transition';
+          lBtn.className = 'py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition';
+          subBtn.textContent = '新規アカウントを作成';
+        }
+      };
+      document.getElementById('openAccountModalBtn').addEventListener('click', () => {
+        updateAccountUi();
+        if (state.accountSyncUrl) document.getElementById('authSyncUrlInput').value = state.accountSyncUrl;
+        accountModal.classList.remove('hidden');
+      });
+      document.getElementById('closeAccountModalBtn').addEventListener('click', () => accountModal.classList.add('hidden'));
+      document.getElementById('authTabLogin').addEventListener('click', () => setAuthTab('login'));
+      document.getElementById('authTabRegister').addEventListener('click', () => setAuthTab('register'));
+      document.getElementById('authSubmitBtn').addEventListener('click', () => submitAccountAuth());
+      document.getElementById('syncPushBtn').addEventListener('click', () => pushAccountSync(false));
+      document.getElementById('syncPullBtn').addEventListener('click', () => pullAccountSync(false));
+      document.getElementById('authLogoutBtn').addEventListener('click', () => {
+        state.accountUser = '';
+        state.accountAuthHash = '';
+        saveStoredAccountSession(null);
+        updateAccountUi();
+        showToast('ログアウトしました', 'info');
       });
 
       window.addEventListener('resize', () => drawAllCharts());
@@ -3467,6 +3798,13 @@ ${recentSummary}
       updateMarketStatuses();
       setInterval(updateMarketStatuses, 60000);
       setupEventListeners();
+      const savedSess = loadStoredAccountSession();
+      if (savedSess && savedSess.userId && savedSess.authHash) {
+        state.accountUser = savedSess.userId;
+        state.accountAuthHash = savedSess.authHash;
+        state.accountSyncUrl = savedSess.syncUrl || '';
+      }
+      updateAccountUi();
       await handleMoomooOAuthCallback();
       loadActiveStockData(false);
       resetPolling();
