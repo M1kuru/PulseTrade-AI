@@ -1,0 +1,2950 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseTrade AI — Twelve Data リアルタイム株価・AI売買分析アプリ</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            terminal: {
+              bg: '#090d16',
+              card: '#111827',
+              panel: '#151e30',
+              border: '#1f2937',
+              hover: '#1e293b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b101b; }
+    ::-webkit-scrollbar-thumb { background: #263147; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4b6b; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .timeframe-btn.active {
+      background-color: #2563eb;
+      color: #ffffff;
+      border-color: #3b82f6;
+    }
+    .chart-type-btn.active {
+      background-color: #1e293b;
+      color: #60a5fa;
+      border-color: #3b82f6;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .live-dot {
+      animation: pulseDot 1.8s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased overflow-x-hidden selection:bg-blue-500/30">
+
+  <!-- Top Navigation & API Bar -->
+  <header class="sticky top-0 z-30 bg-terminal-card/95 backdrop-blur border-b border-terminal-border">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20">
+          <i data-lucide="candlestick-chart" class="w-5 h-5 text-slate-950"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">PulseTrade AI</h1>
+            <span id="connectionBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 live-dot"></span>
+              <span id="connectionText">未接続 (実データ待機中)</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Twelve Data / Yahoo Finance / Moomoo証券 対応 ・ 東証 / NASDAQ / NYSE リアルタイム株価 &amp; AI売買分析</p>
+        </div>
+      </div>
+
+      <!-- Search & Controls -->
+      <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-between sm:justify-end">
+        <!-- Ticker Search -->
+        <div class="relative w-full sm:w-72">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="企業名・株コードで検索 (例: トヨタ, アップル, 7203)"
+            class="w-full bg-terminal-bg border border-terminal-border focus:border-blue-500 rounded-lg pl-9 pr-16 py-1.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition"
+            autocomplete="off"
+          />
+          <button
+            id="searchBtn"
+            type="button"
+            class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-0.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium rounded transition"
+          >
+            検索
+          </button>
+          <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-terminal-panel border border-slate-700 rounded-xl shadow-2xl max-h-80 overflow-y-auto z-50 divide-y divide-slate-800"></div>
+        </div>
+
+        <!-- Data Provider Selector -->
+        <div class="flex items-center gap-1.5 bg-terminal-bg border border-terminal-border rounded-lg px-2.5 py-1.5 sm:py-1 flex-1 sm:flex-initial justify-center">
+          <i data-lucide="database" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i>
+          <select id="providerSelect" class="bg-transparent text-xs font-medium text-slate-200 outline-none cursor-pointer">
+            <option value="twelvedata" class="bg-slate-900">Twelve Data</option>
+            <option value="yahoo" class="bg-slate-900">Yahoo Finance</option>
+            <option value="moomoo" class="bg-slate-900">Moomoo証券</option>
+          </select>
+        </div>
+
+        <!-- Real-time Live Auto Refresh -->
+        <div class="flex items-center gap-1.5 bg-terminal-bg border border-terminal-border rounded-lg px-2 py-1.5 sm:py-1">
+          <button id="liveToggleBtn" type="button" title="リアルタイム自動更新 ON/OFF" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition">
+            <span id="liveToggleDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot"></span>
+            <span id="liveToggleText">LIVE</span>
+          </button>
+          <select id="pollIntervalSelect" class="bg-transparent text-xs text-slate-200 outline-none cursor-pointer">
+            <option value="1000" class="bg-slate-900">1秒毎 (瞬時)</option>
+            <option value="2000" class="bg-slate-900">2秒毎</option>
+            <option value="3000" class="bg-slate-900">3秒毎</option>
+            <option value="5000" class="bg-slate-900">5秒毎</option>
+            <option value="10000" selected class="bg-slate-900">10秒毎</option>
+            <option value="30000" class="bg-slate-900">30秒毎</option>
+            <option value="60000" class="bg-slate-900">60秒毎</option>
+            <option value="0" class="bg-slate-900">停止</option>
+          </select>
+          <button id="manualRefreshBtn" type="button" title="今すぐ更新" class="p-1 hover:bg-slate-800 rounded text-slate-300 hover:text-white transition">
+            <i data-lucide="rotate-cw" id="refreshIcon" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- API Key Button -->
+        <button
+          id="openApiModalBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+        >
+          <i data-lucide="key-round" class="w-3.5 h-3.5 text-cyan-400"></i>
+          <span>API設定</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Market Status Strip -->
+    <div class="bg-terminal-bg/80 border-t border-terminal-border/70">
+      <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-3 sm:gap-5">
+          <div class="flex items-center gap-1.5">
+            <span class="font-semibold text-slate-300">東証 (TSE)</span>
+            <span id="statusTSE" class="px-1.5 py-0.5 rounded text-[10px] font-medium"></span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-semibold text-slate-300">NASDAQ</span>
+            <span id="statusNASDAQ" class="px-1.5 py-0.5 rounded text-[10px] font-medium"></span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-semibold text-slate-300">NYSE</span>
+            <span id="statusNYSE" class="px-1.5 py-0.5 rounded text-[10px] font-medium"></span>
+          </div>
+        </div>
+        <div class="text-[11px] text-slate-400 tabular-nums flex items-center gap-2">
+          <span id="lastUpdatedText">最終更新: --:--:--</span>
+          <span class="hidden sm:inline text-slate-600">|</span>
+          <span id="apiCreditsNote" class="hidden sm:inline text-slate-400">キャッシュ有効 (API負荷軽減)</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- Left Sidebar: Market Filter & Watchlist -->
+    <aside class="lg:col-span-3 flex flex-col gap-3 order-2 lg:order-1">
+      <div class="bg-terminal-card border border-terminal-border rounded-xl p-3 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-white flex items-center gap-1.5">
+            <i data-lucide="list-filter" class="w-4 h-4 text-blue-400"></i>
+            市場別ウォッチリスト
+          </h2>
+          <div class="flex items-center gap-2">
+            <span id="watchlistCount" class="text-[11px] text-slate-400 tabular-nums">13銘柄</span>
+            <button id="resetWatchlistBtn" type="button" title="初期リストに戻す" class="text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700 transition">
+              初期化
+            </button>
+          </div>
+        </div>
+
+        <!-- Market Filter Tabs -->
+        <div class="grid grid-cols-4 gap-1 bg-terminal-bg p-1 rounded-lg border border-terminal-border">
+          <button type="button" data-market="ALL" class="market-tab px-2 py-1 rounded text-xs font-medium bg-blue-600 text-white transition">すべて</button>
+          <button type="button" data-market="TSE" class="market-tab px-2 py-1 rounded text-xs font-medium text-slate-400 hover:text-white transition">東証</button>
+          <button type="button" data-market="NASDAQ" class="market-tab px-2 py-1 rounded text-xs font-medium text-slate-400 hover:text-white transition">NASDAQ</button>
+          <button type="button" data-market="NYSE" class="market-tab px-2 py-1 rounded text-xs font-medium text-slate-400 hover:text-white transition">NYSE</button>
+        </div>
+
+        <!-- Stock List -->
+        <div id="watchlistContainer" class="flex flex-col gap-1.5 max-h-[340px] lg:max-h-[540px] overflow-y-auto pr-0.5">
+        </div>
+
+        <!-- Custom Ticker / Name Quick Add -->
+        <div class="pt-2 border-t border-terminal-border relative">
+          <p class="text-[11px] text-slate-400 mb-1.5">株コードまたは銘柄名から追加（候補プルダウン）</p>
+          <form id="customAddForm" class="flex gap-1.5">
+            <input id="customSymbolInput" type="text" placeholder="コード/名称 (例: 三菱, 任天堂, 9983)" autocomplete="off" class="flex-1 min-w-0 bg-terminal-bg border border-terminal-border rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-blue-500" />
+            <select id="customMarketSelect" class="bg-terminal-bg border border-terminal-border rounded-lg px-2 py-1.5 text-xs text-slate-200 outline-none">
+              <option value="TSE">東証</option>
+              <option value="NASDAQ">NASDAQ</option>
+              <option value="NYSE">NYSE</option>
+            </select>
+            <button type="submit" class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium rounded-lg transition shrink-0">追加</button>
+          </form>
+          <div id="customDropdown" class="hidden absolute left-0 right-0 bottom-full mb-1.5 bg-terminal-panel border border-slate-700 rounded-xl shadow-2xl max-h-60 overflow-y-auto z-50 divide-y divide-slate-800"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center & Right: Selected Stock Header, Charts, & AI Analysis -->
+    <section class="lg:col-span-9 flex flex-col gap-4 order-1 lg:order-2">
+
+      <!-- Selected Stock Quote Banner -->
+      <div class="bg-terminal-card border border-terminal-border rounded-xl p-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span id="activeExchangeBadge" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-500/15 text-blue-300 border border-blue-500/30">東証 (XTKS)</span>
+              <span id="activeSymbolCode" class="font-mono text-sm font-bold text-slate-300">7203</span>
+              <span id="activeSectorBadge" class="text-xs text-slate-400">自動車・輸送用機器</span>
+            </div>
+            <h2 id="activeCompanyName" class="text-xl sm:text-2xl font-bold text-white tracking-tight">トヨタ自動車 (Toyota Motor Corp.)</h2>
+          </div>
+
+          <div class="flex flex-wrap items-baseline gap-4 md:text-right">
+            <div>
+              <div id="activePrice" class="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-white">¥3,351.00</div>
+              <div id="activeChange" class="text-sm font-mono tabular-nums font-medium text-emerald-400">+24.00 (+0.72%)</div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-left border-t border-terminal-border pt-3 md:border-t-0 md:pt-0 md:border-l md:pl-4 w-full md:w-auto text-xs">
+              <div>
+                <div class="text-slate-400 text-[11px]">始値</div>
+                <div id="statOpen" class="font-mono tabular-nums text-slate-200">--</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[11px]">高値</div>
+                <div id="statHigh" class="font-mono tabular-nums text-emerald-300">--</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[11px]">安値</div>
+                <div id="statLow" class="font-mono tabular-nums text-rose-300">--</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[11px]">出来高</div>
+                <div id="statVolume" class="font-mono tabular-nums text-slate-200">--</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart Controls & Canvas Card -->
+      <div class="bg-terminal-card border border-terminal-border rounded-xl p-3 sm:p-4 flex flex-col gap-3">
+        <!-- Toolbar: Chart Type + Timeframes + Overlays -->
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          <!-- Timeframe Buttons (All 12 requested) -->
+          <div class="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-1 overflow-x-auto no-scrollbar pb-1 sm:pb-0" id="timeframeBar">
+            <button type="button" data-tf="1m" class="timeframe-btn shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">1分</button>
+            <button type="button" data-tf="5m" class="timeframe-btn shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">5分</button>
+            <button type="button" data-tf="10m" class="timeframe-btn shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">10分</button>
+            <button type="button" data-tf="1D" class="timeframe-btn active shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">1日</button>
+            <button type="button" data-tf="5D" class="timeframe-btn shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">5日</button>
+            <button type="button" data-tf="1W" class="timeframe-btn shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">1週間</button>
+            <button type="button" data-tf="1M" class="timeframe-btn shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">1ヶ月</button>
+            <button type="button" data-tf="6M" class="timeframe-btn shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">半年</button>
+            <button type="button" data-tf="1Y" class="timeframe-btn shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">1年</button>
+            <button type="button" data-tf="5Y" class="timeframe-btn shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">5年</button>
+            <button type="button" data-tf="10Y" class="timeframe-btn shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">10年</button>
+            <button type="button" data-tf="MAX" class="timeframe-btn shrink-0 px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium border border-terminal-border bg-terminal-bg text-slate-300 hover:text-white transition">上場以来</button>
+          </div>
+
+          <!-- Chart Type & Indicators -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-lg bg-terminal-bg p-0.5 border border-terminal-border">
+              <button type="button" id="btnCandlestick" class="chart-type-btn active inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-transparent transition">
+                <i data-lucide="candlestick-chart" class="w-3.5 h-3.5"></i>
+                ローソク足
+              </button>
+              <button type="button" id="btnLineChart" class="chart-type-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-transparent text-slate-400 hover:text-white transition">
+                <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+                ラインチャート
+              </button>
+            </div>
+
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none bg-terminal-bg px-2.5 py-1 rounded-md border border-terminal-border">
+              <input type="checkbox" id="toggleSMA" checked class="accent-blue-500 rounded" />
+              <span>移動平均線 (SMA)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none bg-terminal-bg px-2.5 py-1 rounded-md border border-terminal-border">
+              <input type="checkbox" id="toggleBB" class="accent-purple-500 rounded" />
+              <span>ボリンジャー</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Hover OHLCV Legend -->
+        <div id="ohlcvLegend" class="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1 text-[11px] sm:text-xs font-mono tabular-nums bg-terminal-bg/60 px-2.5 sm:px-3 py-1.5 rounded-lg border border-terminal-border/60 text-slate-300">
+          <span id="legTime" class="text-slate-400">--</span>
+          <span>始:<strong id="legOpen" class="text-white ml-1">--</strong></span>
+          <span>高:<strong id="legHigh" class="text-emerald-400 ml-1">--</strong></span>
+          <span>安:<strong id="legLow" class="text-rose-400 ml-1">--</strong></span>
+          <span>終:<strong id="legClose" class="text-white ml-1">--</strong></span>
+          <span>出来高:<strong id="legVol" class="text-cyan-300 ml-1">--</strong></span>
+          <span id="legSMA" class="text-amber-300 hidden sm:inline">SMA20: --</span>
+        </div>
+
+        <!-- Main Price + Volume Canvas -->
+        <div class="relative w-full h-[280px] sm:h-[380px] lg:h-[420px] bg-terminal-bg rounded-lg border border-terminal-border/80 overflow-hidden touch-pan-y">
+          <canvas id="mainChartCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+          <div id="chartLoadingOverlay" class="hidden absolute inset-0 bg-terminal-bg/75 backdrop-blur-sm flex items-center justify-center z-10">
+            <div class="flex items-center gap-2 text-sm text-blue-300">
+              <i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>
+              <span id="loadingOverlayText">データ取得中...</span>
+            </div>
+          </div>
+          <div id="chartEmptyOverlay" class="hidden absolute inset-0 bg-terminal-bg/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10 gap-3">
+            <i data-lucide="plug-zap" class="w-8 h-8 text-amber-400"></i>
+            <div id="chartEmptyTitle" class="text-sm font-semibold text-white">実データ未取得</div>
+            <p id="chartEmptyDesc" class="text-xs text-slate-400 max-w-md leading-relaxed"></p>
+            <button id="emptyOpenApiBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white transition">
+              API / 取得先を設定する
+            </button>
+          </div>
+        </div>
+
+        <!-- Sub-chart: RSI (14) & MACD -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="bg-terminal-bg rounded-lg border border-terminal-border/80 p-2.5">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-semibold text-slate-300">RSI (14)</span>
+              <span id="rsiLatestBadge" class="font-mono tabular-nums text-slate-300">--</span>
+            </div>
+            <div class="relative h-28 w-full">
+              <canvas id="rsiCanvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+          <div class="bg-terminal-bg rounded-lg border border-terminal-border/80 p-2.5">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-semibold text-slate-300">MACD (12, 26, 9)</span>
+              <span id="macdLatestBadge" class="font-mono tabular-nums text-slate-300">--</span>
+            </div>
+            <div class="relative h-28 w-full">
+              <canvas id="macdCanvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Moomoo Real-time Tick-by-Tick (歩み値) & Order Book (板情報) Panel -->
+      <div id="moomooTapePanel" class="hidden bg-terminal-card border border-orange-500/30 rounded-xl p-3 sm:p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-terminal-border">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-orange-400 live-dot"></span>
+            <h3 class="text-sm font-bold text-white">Moomoo 瞬時約定モニター（板情報・歩み値）</h3>
+            <span id="moomooTapeStatus" class="text-[11px] font-mono text-orange-300 bg-orange-500/10 border border-orange-500/30 px-2 py-0.5 rounded-full">待機中</span>
+          </div>
+          <button id="moomooTurboBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-orange-600/20 hover:bg-orange-600/40 text-orange-200 border border-orange-500/40 transition">
+            ⚡ 1秒瞬時更新にする
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- Order Book (板情報) -->
+          <div class="bg-terminal-bg border border-terminal-border rounded-lg p-3">
+            <div class="flex items-center justify-between text-xs mb-2">
+              <span class="font-semibold text-slate-300">板情報 (Order Book)</span>
+              <span class="text-[10px] text-slate-500">売気配 (Ask) / 買気配 (Bid)</span>
+            </div>
+            <div id="moomooOrderBookBody" class="space-y-1 text-xs font-mono tabular-nums">
+              <div class="text-slate-500 text-center py-4">板情報を取得中...</div>
+            </div>
+          </div>
+
+          <!-- Tick-by-Tick Trades (歩み値) -->
+          <div class="bg-terminal-bg border border-terminal-border rounded-lg p-3">
+            <div class="flex items-center justify-between text-xs mb-2">
+              <span class="font-semibold text-slate-300">歩み値 (Tick-by-Tick 約定)</span>
+              <span class="text-[10px] text-slate-500">時刻 / 価格 / 株数 / 売買</span>
+            </div>
+            <div id="moomooTickerBody" class="max-h-56 overflow-y-auto space-y-1 text-xs font-mono tabular-nums pr-1">
+              <div class="text-slate-500 text-center py-4">約定履歴を取得中...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Deep Stock Analysis & Buy/Sell Recommendation Panel -->
+      <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-terminal-border">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+              <i data-lucide="brain-circuit" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-base font-bold text-white">AI 銘柄詳細分析・売買シグナル提案</h3>
+                <span id="aiEngineBadge" class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">テクニカル指標エンジン</span>
+              </div>
+              <p class="text-xs text-slate-400">Gemini / ChatGPT (OpenAI) API による銘柄の総合考察 &amp; 売買提案</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="aiEngineSelect" class="bg-terminal-bg border border-terminal-border rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 outline-none cursor-pointer">
+              <option value="gemini" class="bg-slate-900">AI: Gemini</option>
+              <option value="openai" class="bg-slate-900">AI: ChatGPT (OpenAI)</option>
+            </select>
+            <button
+              id="runAiAnalysisBtn"
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition"
+          >
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>AI詳細分析を再実行</span>
+          </button>
+          </div>
+        </div>
+
+        <!-- Gemini Error Banner (visible when Gemini API fails) -->
+        <div id="geminiErrorBanner" class="hidden rounded-lg border border-rose-500/40 bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-200 flex items-start gap-2">
+          <i data-lucide="alert-circle" class="w-4 h-4 text-rose-400 shrink-0 mt-0.5"></i>
+          <div>
+            <div id="aiErrorTitle" class="font-semibold text-rose-300">AI API エラー詳細</div>
+            <div id="geminiErrorDetail" class="mt-0.5 font-mono text-[11px] break-all"></div>
+          </div>
+        </div>
+
+        <!-- Verdict + Score Gauge + Key Technical Metrics -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div id="aiVerdictCard" class="md:col-span-4 rounded-xl p-4 border bg-terminal-panel border-slate-700 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-400">AI 総合投資判断</span>
+              <span id="aiTimeframeTag" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">時間足: 1日</span>
+            </div>
+            <div>
+              <div id="aiSignalLabel" class="text-2xl font-bold tracking-tight text-emerald-400">買い (BUY)</div>
+              <div class="mt-2 flex items-center justify-between text-xs text-slate-300">
+                <span>総合スコア</span>
+                <span id="aiScoreText" class="font-mono font-bold text-white">72 / 100</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+                <div id="aiScoreBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 72%"></div>
+              </div>
+              <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                <span>強い売り (0)</span>
+                <span>中立 (50)</span>
+                <span>強い買い (100)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="md:col-span-8 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div class="bg-terminal-bg border border-terminal-border rounded-lg p-3">
+              <div class="text-[11px] text-slate-400">トレンド (SMA20/50)</div>
+              <div id="indTrend" class="text-sm font-semibold text-white mt-0.5">--</div>
+              <div id="indTrendSub" class="text-[11px] text-slate-400 mt-0.5 font-mono">--</div>
+            </div>
+            <div class="bg-terminal-bg border border-terminal-border rounded-lg p-3">
+              <div class="text-[11px] text-slate-400">RSI (14) 過熱感</div>
+              <div id="indRsi" class="text-sm font-semibold text-white mt-0.5">--</div>
+              <div id="indRsiSub" class="text-[11px] text-slate-400 mt-0.5 font-mono">--</div>
+            </div>
+            <div class="bg-terminal-bg border border-terminal-border rounded-lg p-3">
+              <div class="text-[11px] text-slate-400">MACD シグナル</div>
+              <div id="indMacd" class="text-sm font-semibold text-white mt-0.5">--</div>
+              <div id="indMacdSub" class="text-[11px] text-slate-400 mt-0.5 font-mono">--</div>
+            </div>
+            <div class="bg-terminal-bg border border-terminal-border rounded-lg p-3">
+              <div class="text-[11px] text-slate-400">サポート / レジスタンス</div>
+              <div id="indSR" class="text-xs sm:text-sm font-semibold text-white mt-0.5 font-mono break-words">--</div>
+              <div id="indSRSub" class="text-[11px] text-slate-400 mt-0.5">直近高値・安値基準</div>
+            </div>
+            <div class="bg-terminal-bg border border-terminal-border rounded-lg p-3">
+              <div class="text-[11px] text-slate-400">目標価格 / 損切り目安</div>
+              <div id="indTargets" class="text-xs sm:text-sm font-semibold text-cyan-300 mt-0.5 font-mono break-words">--</div>
+              <div id="indTargetsSub" class="text-[11px] text-slate-400 mt-0.5">リスクリワード比</div>
+            </div>
+            <div class="bg-terminal-bg border border-terminal-border rounded-lg p-3">
+              <div class="text-[11px] text-slate-400">ボラティリティ / 出来高</div>
+              <div id="indVol" class="text-sm font-semibold text-white mt-0.5 font-mono">--</div>
+              <div id="indVolSub" class="text-[11px] text-slate-400 mt-0.5">--</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detailed AI Narrative Report -->
+        <div class="bg-terminal-bg border border-terminal-border rounded-xl p-4 space-y-3">
+          <div class="flex items-center gap-2 text-xs font-semibold text-indigo-300 uppercase tracking-wider">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+            <span>詳細テクニカル診断・売買戦略レポート</span>
+          </div>
+          <div id="aiNarrativeBody" class="text-sm text-slate-200 leading-relaxed space-y-2.5">
+          </div>
+          <p class="text-[11px] text-slate-500 pt-2 border-t border-terminal-border/70">
+            ※ 本AI分析は選択された価格データ・テクニカル指標に基づくアルゴリズム評価であり、将来の株価を保証するものではありません。最終的な投資判断はご自身の責任で行ってください。
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- API Settings Modal -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-terminal-card border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="key-round" class="w-4 h-4 text-cyan-400"></i>
+          Twelve Data API 設定
+        </h3>
+        <button id="closeApiModalBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        取得先（Twelve Data / Yahoo Finance）ごとの接続設定を行います。設定はブラウザのローカルストレージにのみ保存されます。
+      </p>
+      <div class="space-y-2">
+        <label for="apiKeyInput" class="block text-xs font-medium text-slate-300">Twelve Data API Key</label>
+        <input
+          id="apiKeyInput"
+          type="password"
+          placeholder="例: a1b2c3d4e5f6..."
+          class="w-full bg-terminal-bg border border-terminal-border focus:border-blue-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
+        />
+        <p class="text-[11px] text-slate-400">
+          ※ Twelve Data 無料プランは毎分8リクエスト・1日800リクエストまで対応（10分足は5分足を自動合成）。
+        </p>
+      </div>
+      <div class="space-y-1.5 pt-2 border-t border-terminal-border">
+        <label for="moomooTokenInput" class="block text-xs font-medium text-slate-300">Moomoo証券 OpenAPI Access Token（Bearer）</label>
+        <input
+          id="moomooTokenInput"
+          type="password"
+          placeholder="Moomoo OpenAPI の OAuth Access Token..."
+          class="w-full bg-terminal-bg border border-terminal-border focus:border-orange-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
+        />
+        <p class="text-[11px] text-slate-400">
+          ※ Moomoo証券選択時に <code class="text-slate-300">webapi.moomoo.com</code> から JP. / US. 銘柄の株価・ローソク足を取得します。
+        </p>
+      </div>
+      <div class="space-y-1.5 pt-2 border-t border-terminal-border">
+        <label for="geminiKeyInput" class="block text-xs font-medium text-slate-300">Gemini API Key（AI銘柄詳細分析用）</label>
+        <input
+          id="geminiKeyInput"
+          type="password"
+          placeholder="例: AIzaSy..."
+          class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
+        />
+        <p class="text-[11px] text-slate-400">
+          ※ 設定すると Gemini (gemini-3.5-flash-lite / 3.6-flash) が株価推移と指標を深く考察して売買提案を生成します。
+        </p>
+      </div>
+      <div class="space-y-1.5 pt-2 border-t border-terminal-border">
+        <label for="openaiKeyInput" class="block text-xs font-medium text-slate-300">ChatGPT (OpenAI) API Key（AI銘柄詳細分析用）</label>
+        <input
+          id="openaiKeyInput"
+          type="password"
+          placeholder="例: sk-proj-..."
+          class="w-full bg-terminal-bg border border-terminal-border focus:border-emerald-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
+        />
+        <p class="text-[11px] text-slate-400">
+          ※ 設定してAIエンジンを「ChatGPT (OpenAI)」に切り替えると、OpenAIモデルが銘柄分析を行います。
+        </p>
+      </div>
+      <div class="space-y-1.5 pt-2 border-t border-terminal-border">
+        <div class="flex items-center justify-between">
+          <label for="yfProxyInput" class="block text-xs font-medium text-slate-300">Yahoo Finance CORSプロキシURL</label>
+          <button id="autoDetectProxyBtn" type="button" class="text-[11px] px-2 py-0.5 rounded bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/40 transition">
+            自動取得・テスト
+          </button>
+        </div>
+        <input
+          id="yfProxyInput"
+          type="text"
+          placeholder="空欄時は有効なプロキシを自動選択します"
+          class="w-full bg-terminal-bg border border-terminal-border focus:border-blue-500 rounded-lg px-3 py-2 text-xs text-white font-mono outline-none"
+        />
+        <p id="proxyStatusHint" class="text-[11px] text-slate-400">
+          ※ 空欄のままでも複数の公開CORSプロキシ（corsproxy.io / allorigins / codetabs）から接続可能なURLを自動取得して使用します。
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+        <div class="flex gap-2">
+          <button id="cancelApiModalBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">キャンセル</button>
+          <button id="saveApiKeyBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition">
+            保存して接続
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <script>
+    const PRESET_STOCKS = [
+      { symbol: '7203', name: 'トヨタ自動車', enName: 'Toyota Motor', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '輸送用機器' },
+      { symbol: '6758', name: 'ソニーグループ', enName: 'Sony Group', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '電気機器' },
+      { symbol: '9984', name: 'ソフトバンクG', enName: 'SoftBank Group', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '情報・通信' },
+      { symbol: '8306', name: '三菱UFJ FG', enName: 'MUFG', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '銀行業' },
+      { symbol: '6861', name: 'キーエンス', enName: 'Keyence', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '電気機器' },
+      { symbol: '7974', name: '任天堂', enName: 'Nintendo', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: 'その他製品' },
+      { symbol: 'AAPL', name: 'Apple Inc.', enName: 'Apple', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: 'テクノロジー' },
+      { symbol: 'NVDA', name: 'NVIDIA Corp.', enName: 'NVIDIA', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: '半導体' },
+      { symbol: 'MSFT', name: 'Microsoft Corp.', enName: 'Microsoft', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: 'ソフトウェア' },
+      { symbol: 'TSLA', name: 'Tesla Inc.', enName: 'Tesla', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: 'EV・エネルギー' },
+      { symbol: 'JPM', name: 'JPMorgan Chase', enName: 'JPMorgan', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: '金融' },
+      { symbol: 'KO', name: 'Coca-Cola Co.', enName: 'Coca-Cola', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: '食品・飲料' },
+      { symbol: 'V', name: 'Visa Inc.', enName: 'Visa', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: '決済・金融' }
+    ];
+
+    const STOCK_DIRECTORY = [
+      // 東証主要銘柄 (日本語名称・通称エイリアス対応)
+      { symbol: '7203', name: 'トヨタ自動車', enName: 'Toyota Motor', aliases: 'とよた トヨタ toyota', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '輸送用機器' },
+      { symbol: '6758', name: 'ソニーグループ', enName: 'Sony Group', aliases: 'そにー ソニー sony', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '電気機器' },
+      { symbol: '9984', name: 'ソフトバンクG', enName: 'SoftBank Group', aliases: 'そふとばんく ソフトバンク softbank', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '情報・通信' },
+      { symbol: '8306', name: '三菱UFJ FG', enName: 'MUFG', aliases: 'みつびし 銀行 ufj mufg', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '銀行業' },
+      { symbol: '6861', name: 'キーエンス', enName: 'Keyence', aliases: 'きーえんす keyence', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '電気機器' },
+      { symbol: '7974', name: '任天堂', enName: 'Nintendo', aliases: 'にんてんどう ニンテンドー nintendo', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: 'その他製品' },
+      { symbol: '9983', name: 'ファーストリテイリング', enName: 'Fast Retailing', aliases: 'ゆにくろ ユニクロ uniqlo ファストリ', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '小売業' },
+      { symbol: '8035', name: '東京エレクトロン', enName: 'Tokyo Electron', aliases: 'とうきょうえれくとろん 東エレ 半導体 tel', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '電気機器' },
+      { symbol: '6501', name: '日立製作所', enName: 'Hitachi', aliases: 'ひたち 日立 hitachi', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '電気機器' },
+      { symbol: '6752', name: 'パナソニック HD', enName: 'Panasonic', aliases: 'ぱなそにっく パナソニック panasonic', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '電気機器' },
+      { symbol: '9432', name: '日本電信電話 (NTT)', enName: 'NTT', aliases: 'えぬてぃーてぃー ntt ドコモ', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '情報・通信' },
+      { symbol: '9433', name: 'KDDI', enName: 'KDDI', aliases: 'au えーゆー kddi', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '情報・通信' },
+      { symbol: '8058', name: '三菱商事', enName: 'Mitsubishi Corp', aliases: 'みつびししょうじ 商社', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '卸売業' },
+      { symbol: '8001', name: '伊藤忠商事', enName: 'ITOCHU', aliases: 'いとうちゅう 伊藤忠 itochu', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '卸売業' },
+      { symbol: '6098', name: 'リクルートHD', enName: 'Recruit Holdings', aliases: 'りくるーと リクルート recruit', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: 'サービス業' },
+      { symbol: '4661', name: 'オリエンタルランド', enName: 'Oriental Land', aliases: 'でぃずにー ディズニーランド olc', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: 'サービス業' },
+      { symbol: '6920', name: 'レーザーテック', enName: 'Lasertec', aliases: 'れーざーてっく 半導体', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '電気機器' },
+      { symbol: '4063', name: '信越化学工業', enName: 'Shin-Etsu Chemical', aliases: 'しんえつかがく 信越化学', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '化学' },
+      { symbol: '8316', name: '三井住友FG', enName: 'SMFG', aliases: 'みついすみとも 三井住友 銀行 smbc', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '銀行業' },
+      { symbol: '7267', name: '本田技研工業 (ホンダ)', enName: 'Honda Motor', aliases: 'ほんだ ホンダ honda', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '輸送用機器' },
+      { symbol: '4755', name: '楽天グループ', enName: 'Rakuten Group', aliases: 'らくてん 楽天 rakuten', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: 'サービス業' },
+      { symbol: '9101', name: '日本郵船', enName: 'NYK Line', aliases: 'にっぽんゆうせん 海運', market: 'TSE', mic: 'XTKS', currency: 'JPY', sector: '海運業' },
+      // NASDAQ
+      { symbol: 'AAPL', name: 'Apple Inc.', enName: 'Apple', aliases: 'あっぷる アップル iphone', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: 'テクノロジー' },
+      { symbol: 'NVDA', name: 'NVIDIA Corp.', enName: 'NVIDIA', aliases: 'えぬびでぃあ エヌビディア 半導体 gpu ai', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: '半導体' },
+      { symbol: 'MSFT', name: 'Microsoft Corp.', enName: 'Microsoft', aliases: 'まいくろそふと マイクロソフト windows', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: 'ソフトウェア' },
+      { symbol: 'TSLA', name: 'Tesla Inc.', enName: 'Tesla', aliases: 'てすら テスラ ev', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: 'EV・エネルギー' },
+      { symbol: 'AMZN', name: 'Amazon.com Inc.', enName: 'Amazon', aliases: 'あまぞん アマゾン aws', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: 'Eコマース・クラウド' },
+      { symbol: 'GOOGL', name: 'Alphabet Inc. (Google)', enName: 'Alphabet Google', aliases: 'ぐーぐる グーグル アルファベット', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: 'テクノロジー' },
+      { symbol: 'META', name: 'Meta Platforms Inc.', enName: 'Meta Facebook', aliases: 'めた メタ フェイスブック instagram', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: 'SNS・AI' },
+      { symbol: 'NFLX', name: 'Netflix Inc.', enName: 'Netflix', aliases: 'ねっとふりっくす ネットフリックス', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: 'メディア' },
+      { symbol: 'AVGO', name: 'Broadcom Inc.', enName: 'Broadcom', aliases: 'ぶろーどこむ ブロードコム 半導体', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: '半導体' },
+      { symbol: 'AMD', name: 'Advanced Micro Devices', enName: 'AMD', aliases: 'えーえむでぃー 半導体', market: 'NASDAQ', mic: 'XNGS', currency: 'USD', sector: '半導体' },
+      // NYSE
+      { symbol: 'JPM', name: 'JPMorgan Chase', enName: 'JPMorgan', aliases: 'じぇーぴーもるがん モルガン 金融', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: '金融' },
+      { symbol: 'KO', name: 'Coca-Cola Co.', enName: 'Coca-Cola', aliases: 'こかこーら コカ・コーラ コカコーラ', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: '食品・飲料' },
+      { symbol: 'V', name: 'Visa Inc.', enName: 'Visa', aliases: 'びざ ビザ クレジットカード', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: '決済・金融' },
+      { symbol: 'DIS', name: 'Walt Disney Co.', enName: 'Disney', aliases: 'でぃずにー ディズニー', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: 'エンターテイメント' },
+      { symbol: 'MCD', name: "McDonald's Corp.", enName: 'McDonalds', aliases: 'まくどなるど マクドナルド マック', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: '外食' },
+      { symbol: 'WMT', name: 'Walmart Inc.', enName: 'Walmart', aliases: 'うぉるまーと ウォルマート 小売', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: '小売' },
+      { symbol: 'JNJ', name: 'Johnson & Johnson', enName: 'Johnson', aliases: 'じょんそん ジョンソン ヘルスケア', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: 'ヘルスケア' },
+      { symbol: 'PG', name: 'Procter & Gamble', enName: 'P&G', aliases: 'ぴーあんどじー P&G 日用品', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: '消費財' },
+      { symbol: 'BA', name: 'Boeing Co.', enName: 'Boeing', aliases: 'ぼーいんぐ ボーイング 航空', market: 'NYSE', mic: 'XNYS', currency: 'USD', sector: '航空宇宙' }
+    ];
+
+    const TIMEFRAME_CONFIG = {
+      '1m':  { label: '1分',      interval: '1min',   outputsize: 100, aggregate: 1, stepSec: 60,      yfInterval: '1m',  yfRange: '1d',  mmKtype: 1,  mmNum: 100 },
+      '5m':  { label: '5分',      interval: '5min',   outputsize: 100, aggregate: 1, stepSec: 300,     yfInterval: '5m',  yfRange: '5d',  mmKtype: 6,  mmNum: 100 },
+      '10m': { label: '10分',     interval: '5min',   outputsize: 180, aggregate: 2, stepSec: 600,     yfInterval: '5m',  yfRange: '5d',  mmKtype: 26, mmNum: 100 },
+      '1D':  { label: '1日',      interval: '5min',   outputsize: 78,  aggregate: 1, stepSec: 300,     yfInterval: '5m',  yfRange: '1d',  mmKtype: 6,  mmNum: 78 },
+      '5D':  { label: '5日',      interval: '30min',  outputsize: 80,  aggregate: 1, stepSec: 1800,    yfInterval: '30m', yfRange: '5d',  mmKtype: 8,  mmNum: 80 },
+      '1W':  { label: '1週間',    interval: '1h',     outputsize: 60,  aggregate: 1, stepSec: 3600,    yfInterval: '1h',  yfRange: '1mo', mmKtype: 9,  mmNum: 60 },
+      '1M':  { label: '1ヶ月',    interval: '1day',   outputsize: 24,  aggregate: 1, stepSec: 86400,   yfInterval: '1d',  yfRange: '1mo', mmKtype: 2,  mmNum: 24 },
+      '6M':  { label: '半年',     interval: '1day',   outputsize: 126, aggregate: 1, stepSec: 86400,   yfInterval: '1d',  yfRange: '6mo', mmKtype: 2,  mmNum: 126 },
+      '1Y':  { label: '1年',      interval: '1day',   outputsize: 252, aggregate: 1, stepSec: 86400,   yfInterval: '1d',  yfRange: '1y',  mmKtype: 2,  mmNum: 252 },
+      '5Y':  { label: '5年',      interval: '1week',  outputsize: 260, aggregate: 1, stepSec: 604800,  yfInterval: '1wk', yfRange: '5y',  mmKtype: 3,  mmNum: 260 },
+      '10Y': { label: '10年',     interval: '1week',  outputsize: 520, aggregate: 1, stepSec: 604800,  yfInterval: '1wk', yfRange: '10y', mmKtype: 3,  mmNum: 370 },
+      'MAX': { label: '上場以来', interval: '1month', outputsize: 500, aggregate: 1, stepSec: 2592000, yfInterval: '1mo', yfRange: 'max', mmKtype: 4,  mmNum: 370 }
+    };
+
+    const YF_PROXY_CANDIDATES = [
+      'https://corsproxy.io/?url=',
+      'https://api.allorigins.win/raw?url=',
+      'https://api.codetabs.com/v1/proxy?quest=',
+      ''
+    ];
+
+    const state = {
+      provider: 'yahoo', // 'twelvedata' | 'yahoo'
+      apiKey: '',
+      moomooToken: '',
+      aiProvider: 'gemini', // 'gemini' | 'openai'
+      geminiKey: '',
+      openaiKey: '',
+      yfProxyUrl: '',
+      activeYfProxy: null,
+      aiCache: {},
+      stocks: JSON.parse(JSON.stringify(PRESET_STOCKS)),
+      selectedKey: '7203:TSE',
+      marketFilter: 'ALL',
+      timeframe: '1D',
+      chartType: 'candlestick',
+      showSMA: true,
+      showBB: false,
+      pollIntervalMs: 10000,
+      pollTimer: null,
+      seriesCache: {},
+      quotes: {},
+      activeBars: [],
+      hoverIndex: -1
+    };
+
+    function loadStoredApiKey() {
+      try {
+        return localStorage.getItem('twelvedata_api_key') || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function saveStoredApiKey(key) {
+      try {
+        if (key) localStorage.setItem('twelvedata_api_key', key);
+        else localStorage.removeItem('twelvedata_api_key');
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredProvider() {
+      try {
+        const saved = localStorage.getItem('stock_data_provider');
+        if (saved) return saved;
+        return localStorage.getItem('twelvedata_api_key') ? 'twelvedata' : 'yahoo';
+      } catch (e) { return 'yahoo'; }
+    }
+
+    function saveStoredProvider(provider) {
+      try { localStorage.setItem('stock_data_provider', provider); } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredWatchlist() {
+      try {
+        const raw = localStorage.getItem('stock_watchlist_v1');
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+      } catch (e) { return null; }
+    }
+
+    function saveStoredWatchlist(list) {
+      try { localStorage.setItem('stock_watchlist_v1', JSON.stringify(list)); } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredMoomooToken() {
+      try { return localStorage.getItem('moomoo_access_token') || ''; } catch (e) { return ''; }
+    }
+
+    function saveStoredMoomooToken(token) {
+      try {
+        if (token) localStorage.setItem('moomoo_access_token', token);
+        else localStorage.removeItem('moomoo_access_token');
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredAiProvider() {
+      try { return localStorage.getItem('ai_engine_provider') || 'gemini'; } catch (e) { return 'gemini'; }
+    }
+
+    function saveStoredAiProvider(p) {
+      try { localStorage.setItem('ai_engine_provider', p); } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredOpenaiKey() {
+      try { return localStorage.getItem('openai_api_key') || ''; } catch (e) { return ''; }
+    }
+
+    function saveStoredOpenaiKey(key) {
+      try {
+        if (key) localStorage.setItem('openai_api_key', key);
+        else localStorage.removeItem('openai_api_key');
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredGeminiKey() {
+      try { return localStorage.getItem('gemini_api_key') || ''; } catch (e) { return ''; }
+    }
+
+    function saveStoredGeminiKey(key) {
+      try {
+        if (key) localStorage.setItem('gemini_api_key', key);
+        else localStorage.removeItem('gemini_api_key');
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredYfProxy() {
+      try { return localStorage.getItem('yf_proxy_url') || ''; } catch (e) { return ''; }
+    }
+
+    function saveStoredYfProxy(url) {
+      try {
+        if (url) localStorage.setItem('yf_proxy_url', url);
+        else localStorage.removeItem('yf_proxy_url');
+      } catch (e) { /* ignore */ }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800 border-slate-600 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        warn: 'bg-amber-950/95 border-amber-500/50 text-amber-200'
+      };
+      el.className = `px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-medium flex items-center gap-2 transition-opacity duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    function stockKey(stock) {
+      return `${stock.symbol}:${stock.market}`;
+    }
+
+    function getActiveStock() {
+      return state.stocks.find(s => stockKey(s) === state.selectedKey) || state.stocks[0];
+    }
+
+    function formatPrice(val, currency = 'USD') {
+      if (val == null || isNaN(val)) return '--';
+      if (currency === 'JPY') {
+        return '¥' + Number(val).toLocaleString('ja-JP', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      }
+      return '$' + Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatVolume(vol) {
+      if (vol == null || isNaN(vol)) return '--';
+      if (vol >= 1e8) return (vol / 1e8).toFixed(2) + '億';
+      if (vol >= 1e4) return (vol / 1e4).toFixed(1) + '万';
+      return Number(vol).toLocaleString('ja-JP');
+    }
+
+    function updateMarketStatuses() {
+      const now = new Date();
+      const jstStr = now.toLocaleString('en-US', { timeZone: 'Asia/Tokyo', hour12: false });
+      const jst = new Date(jstStr);
+      const jDay = jst.getDay();
+      const jMin = jst.getHours() * 60 + jst.getMinutes();
+      const tseOpen = jDay >= 1 && jDay <= 5 && ((jMin >= 540 && jMin < 690) || (jMin >= 750 && jMin < 930));
+      setMarketBadge('statusTSE', tseOpen, jDay >= 1 && jDay <= 5 && jMin >= 690 && jMin < 750 ? '昼休み' : null);
+
+      const nyStr = now.toLocaleString('en-US', { timeZone: 'America/New_York', hour12: false });
+      const ny = new Date(nyStr);
+      const nDay = ny.getDay();
+      const nMin = ny.getHours() * 60 + ny.getMinutes();
+      const usOpen = nDay >= 1 && nDay <= 5 && nMin >= 570 && nMin < 960;
+      const usPre = nDay >= 1 && nDay <= 5 && nMin >= 240 && nMin < 570;
+      setMarketBadge('statusNASDAQ', usOpen, usPre ? 'プレ' : null);
+      setMarketBadge('statusNYSE', usOpen, usPre ? 'プレ' : null);
+    }
+
+    function setMarketBadge(id, isOpen, midLabel) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (isOpen) {
+        el.className = 'px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        el.textContent = '取引中';
+      } else if (midLabel) {
+        el.className = 'px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        el.textContent = midLabel;
+      } else {
+        el.className = 'px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700';
+        el.textContent = '休場';
+      }
+    }
+
+    function showChartEmpty(title, desc) {
+      document.getElementById('chartEmptyTitle').textContent = title;
+      document.getElementById('chartEmptyDesc').textContent = desc;
+      document.getElementById('chartEmptyOverlay').classList.remove('hidden');
+    }
+
+    function hideChartEmpty() {
+      document.getElementById('chartEmptyOverlay').classList.add('hidden');
+    }
+
+    function clearChartsAndAnalysis(reasonText) {
+      ['mainChartCanvas', 'rsiCanvas', 'macdCanvas'].forEach(id => {
+        const c = document.getElementById(id);
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, c.width, c.height);
+      });
+      document.getElementById('legTime').textContent = '--';
+      document.getElementById('legOpen').textContent = '--';
+      document.getElementById('legHigh').textContent = '--';
+      document.getElementById('legLow').textContent = '--';
+      document.getElementById('legClose').textContent = '--';
+      document.getElementById('legVol').textContent = '--';
+      document.getElementById('legSMA').textContent = 'SMA20: --';
+      document.getElementById('rsiLatestBadge').textContent = '--';
+      document.getElementById('macdLatestBadge').textContent = '--';
+      document.getElementById('aiSignalLabel').textContent = 'データ待機中';
+      document.getElementById('aiSignalLabel').className = 'text-2xl font-bold tracking-tight text-slate-400';
+      document.getElementById('aiScoreText').textContent = '-- / 100';
+      document.getElementById('aiScoreBar').style.width = '0%';
+      document.getElementById('indTrend').textContent = '--';
+      document.getElementById('indTrendSub').textContent = '--';
+      document.getElementById('indRsi').textContent = '--';
+      document.getElementById('indRsiSub').textContent = '--';
+      document.getElementById('indMacd').textContent = '--';
+      document.getElementById('indMacdSub').textContent = '--';
+      document.getElementById('indSR').textContent = '--';
+      document.getElementById('indTargets').textContent = '--';
+      document.getElementById('indVol').textContent = '--';
+      document.getElementById('indVolSub').textContent = '--';
+      document.getElementById('aiNarrativeBody').innerHTML = `<p class="text-slate-400">${reasonText}</p>`;
+    }
+
+    function formatTimestamp(ms, tf) {
+      const d = new Date(ms);
+      if (tf === '1m' || tf === '5m' || tf === '10m' || tf === '1D' || tf === '5D' || tf === '1W') {
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mi = String(d.getMinutes()).padStart(2, '0');
+        return `${mm}/${dd} ${hh}:${mi}`;
+      }
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function aggregateBars(bars, factor) {
+      if (factor <= 1) return bars;
+      const res = [];
+      for (let i = 0; i < bars.length; i += factor) {
+        const chunk = bars.slice(i, i + factor);
+        if (!chunk.length) continue;
+        res.push({
+          datetime: chunk[chunk.length - 1].datetime,
+          timestamp: chunk[chunk.length - 1].timestamp,
+          open: chunk[0].open,
+          high: Math.max(...chunk.map(b => b.high)),
+          low: Math.min(...chunk.map(b => b.low)),
+          close: chunk[chunk.length - 1].close,
+          volume: chunk.reduce((s, b) => s + b.volume, 0)
+        });
+      }
+      return res;
+    }
+
+    async function fetchTwelveDataTimeSeries(stock, tf) {
+      const cfg = TIMEFRAME_CONFIG[tf];
+      const params = new URLSearchParams({
+        symbol: stock.symbol,
+        interval: cfg.interval,
+        outputsize: String(cfg.outputsize),
+        apikey: state.apiKey
+      });
+      if (stock.mic) params.set('mic_code', stock.mic);
+
+      const url = `https://api.twelvedata.com/time_series?${params.toString()}`;
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      if (data.status === 'error') {
+        throw new Error(data.message || 'Twelve Data API エラー');
+      }
+      if (!Array.isArray(data.values) || data.values.length === 0) {
+        throw new Error('時系列データが見つかりませんでした');
+      }
+      const rawBars = data.values.slice().reverse().map(v => ({
+        datetime: v.datetime,
+        timestamp: new Date(v.datetime.replace(' ', 'T')).getTime(),
+        open: parseFloat(v.open),
+        high: parseFloat(v.high),
+        low: parseFloat(v.low),
+        close: parseFloat(v.close),
+        volume: parseInt(v.volume || '0', 10)
+      }));
+      return cfg.aggregate > 1 ? aggregateBars(rawBars, cfg.aggregate) : rawBars;
+    }
+
+    async function fetchTwelveDataQuote(stock) {
+      const params = new URLSearchParams({
+        symbol: stock.symbol,
+        apikey: state.apiKey
+      });
+      if (stock.mic) params.set('mic_code', stock.mic);
+
+      const url = `https://api.twelvedata.com/quote?${params.toString()}`;
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      if (data.status === 'error') throw new Error(data.message || 'Quote APIエラー');
+      const close = parseFloat(data.close);
+      const prevClose = parseFloat(data.previous_close || data.open);
+      return {
+        price: close,
+        open: parseFloat(data.open),
+        high: parseFloat(data.high),
+        low: parseFloat(data.low),
+        prevClose,
+        volume: parseInt(data.volume || '0', 10),
+        change: parseFloat(data.change ?? (close - prevClose)),
+        percent_change: parseFloat(data.percent_change ?? ((close - prevClose) / (prevClose || 1) * 100)),
+        name: data.name || stock.name
+      };
+    }
+
+    function toYahooSymbol(stock) {
+      if (stock.market === 'TSE' && !stock.symbol.endsWith('.T')) {
+        return `${stock.symbol}.T`;
+      }
+      return stock.symbol;
+    }
+
+    async function fetchWithProxyRotation(targetUrl) {
+      const candidates = [];
+      if (state.yfProxyUrl) candidates.push(state.yfProxyUrl);
+      if (state.activeYfProxy !== null && !candidates.includes(state.activeYfProxy)) {
+        candidates.push(state.activeYfProxy);
+      }
+      YF_PROXY_CANDIDATES.forEach(p => {
+        if (!candidates.includes(p)) candidates.push(p);
+      });
+
+      let lastErr = null;
+      for (const proxy of candidates) {
+        const url = proxy ? `${proxy}${encodeURIComponent(targetUrl)}` : targetUrl;
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 7500);
+          const resp = await fetch(url, { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (!resp.ok) {
+            lastErr = new Error(`HTTP ${resp.status}`);
+            continue;
+          }
+          const text = await resp.text();
+          const json = JSON.parse(text);
+          if (json?.chart?.result?.[0]) {
+            state.activeYfProxy = proxy;
+            return json;
+          }
+          lastErr = new Error(json?.chart?.error?.description || 'Invalid response');
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error('接続可能なCORSプロキシが見つかりませんでした');
+    }
+
+    async function autoDetectWorkingProxy() {
+      const hint = document.getElementById('proxyStatusHint');
+      const input = document.getElementById('yfProxyInput');
+      hint.textContent = '有効なCORSプロキシを自動検出中...';
+      hint.className = 'text-[11px] text-blue-300';
+      const testUrl = 'https://query1.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&range=1d';
+
+      for (const proxy of YF_PROXY_CANDIDATES) {
+        const url = proxy ? `${proxy}${encodeURIComponent(testUrl)}` : testUrl;
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 6000);
+          const resp = await fetch(url, { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (!resp.ok) continue;
+          const json = await resp.json();
+          if (json?.chart?.result?.[0]) {
+            state.activeYfProxy = proxy;
+            state.yfProxyUrl = proxy;
+            saveStoredYfProxy(proxy);
+            input.value = proxy;
+            hint.textContent = proxy ? `接続確認済み: ${proxy}` : '直接接続が利用可能です';
+            hint.className = 'text-[11px] text-emerald-400';
+            showToast('有効なYahoo Finance接続URLを自動取得しました', 'success');
+            return proxy;
+          }
+        } catch (e) { /* try next */ }
+      }
+      hint.textContent = '自動検出に失敗しました。ネットワーク環境を確認するかTwelve Dataをご利用ください。';
+      hint.className = 'text-[11px] text-rose-400';
+      showToast('有効なプロキシが見つかりませんでした', 'error');
+      return null;
+    }
+
+    async function fetchYahooFinance(stock, tf) {
+      const cfg = TIMEFRAME_CONFIG[tf];
+      const yfSym = toYahooSymbol(stock);
+      const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yfSym)}?interval=${cfg.yfInterval}&range=${cfg.yfRange}`;
+      const json = await fetchWithProxyRotation(targetUrl);
+      const result = json?.chart?.result?.[0];
+      if (!result) {
+        const errDesc = json?.chart?.error?.description || 'Yahoo Finance データが見つかりません';
+        throw new Error(errDesc);
+      }
+
+      const timestamps = result.timestamp || [];
+      const q = result.indicators?.quote?.[0] || {};
+      const opens = q.open || [];
+      const highs = q.high || [];
+      const lows = q.low || [];
+      const closes = q.close || [];
+      const volumes = q.volume || [];
+
+      let bars = [];
+      for (let i = 0; i < timestamps.length; i++) {
+        if (closes[i] == null || opens[i] == null) continue;
+        const ms = timestamps[i] * 1000;
+        bars.push({
+          datetime: formatTimestamp(ms, tf),
+          timestamp: ms,
+          open: opens[i],
+          high: highs[i] ?? closes[i],
+          low: lows[i] ?? closes[i],
+          close: closes[i],
+          volume: volumes[i] || 0
+        });
+      }
+
+      if (cfg.aggregate > 1) bars = aggregateBars(bars, cfg.aggregate);
+      if (tf === '1W' && bars.length > 60) bars = bars.slice(-60);
+      if (!bars.length) throw new Error('Yahoo Finance 有効な価格バーがありません');
+
+      const meta = result.meta || {};
+      const lastBar = bars[bars.length - 1];
+      const price = meta.regularMarketPrice ?? lastBar.close;
+      const prevClose = meta.chartPreviousClose ?? meta.previousClose ?? bars[0].open;
+      const change = price - prevClose;
+      const pct = prevClose ? (change / prevClose) * 100 : 0;
+
+      return {
+        bars,
+        quote: {
+          price,
+          open: lastBar.open,
+          high: meta.regularMarketDayHigh ?? Math.max(...bars.slice(-10).map(b => b.high)),
+          low: meta.regularMarketDayLow ?? Math.min(...bars.slice(-10).map(b => b.low)),
+          prevClose,
+          volume: meta.regularMarketVolume ?? lastBar.volume,
+          change,
+          percent_change: pct,
+          name: meta.shortName || meta.longName || stock.name
+        }
+      };
+    }
+
+    function toMoomooSymbol(stock) {
+      const clean = stock.symbol.replace(/\.T$/, '');
+      return stock.market === 'TSE' ? `JP.${clean}` : `US.${clean}`;
+    }
+
+    async function fetchMoomooData(stock, tf) {
+      const cfg = TIMEFRAME_CONFIG[tf];
+      const mmSym = toMoomooSymbol(stock);
+      const tomorrow = new Date(Date.now() + 86400000);
+      const endStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+      const url = `https://webapi.moomoo.com/api/v1.0/quote/${encodeURIComponent(mmSym)}/history-kline?end=${endStr}&ktype=${cfg.mmKtype}&num=${cfg.mmNum}&autype=1`;
+
+      const resp = await fetch(url, {
+        headers: {
+          'Authorization': `Bearer ${state.moomooToken}`
+        }
+      });
+      if (!resp.ok) {
+        let msg = `Moomoo HTTP ${resp.status}`;
+        try {
+          const errJ = await resp.json();
+          if (errJ?.ret_msg) msg = errJ.ret_msg;
+        } catch (_) {}
+        throw new Error(msg);
+      }
+      const json = await resp.json();
+      if (json.ret_code !== 0) {
+        throw new Error(json.ret_msg || `Moomooエラー (${json.ret_code})`);
+      }
+      const list = json?.data?.kline_list || [];
+      if (!list.length) {
+        throw new Error('Moomoo証券から該当銘柄のローソク足データが得られませんでした');
+      }
+
+      const volScale = Math.pow(10, json?.data?.volume_precision || 0);
+      const bars = list.map(item => ({
+        datetime: formatTimestamp(item.time_key, tf),
+        timestamp: item.time_key,
+        open: Number(item.open),
+        high: Number(item.high),
+        low: Number(item.low),
+        close: Number(item.close),
+        volume: Math.round((Number(item.volume) || 0) / volScale)
+      }));
+
+      const lastItem = list[list.length - 1];
+      const lastBar = bars[bars.length - 1];
+      const prevClose = Number(lastItem.last_close) || bars[0].open;
+      const price = lastBar.close;
+      const change = price - prevClose;
+      const pct = lastItem.change_rate != null ? Number(lastItem.change_rate) : (prevClose ? (change / prevClose) * 100 : 0);
+
+      return {
+        bars,
+        quote: {
+          price,
+          open: lastBar.open,
+          high: lastBar.high,
+          low: lastBar.low,
+          prevClose,
+          volume: lastBar.volume,
+          change,
+          percent_change: pct,
+          name: lastItem.name || stock.name
+        }
+      };
+    }
+
+    async function fetchMoomooRealtimeTape(stock) {
+      const mmSym = toMoomooSymbol(stock);
+      const headers = { 'Authorization': `Bearer ${state.moomooToken}` };
+
+      const tickerReq = fetch(
+        `https://webapi.moomoo.com/api/v1.0/quote/${encodeURIComponent(mmSym)}/rt-ticker?num=30`,
+        { headers }
+      ).then(r => r.json());
+
+      const bookReq = fetch(
+        'https://webapi.moomoo.com/api/v1.0/quote/order-book',
+        {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol: mmSym, num: 8 })
+        }
+      ).then(r => r.json());
+
+      const [tRes, bRes] = await Promise.allSettled([tickerReq, bookReq]);
+      return {
+        tickers: tRes.status === 'fulfilled' && tRes.value?.ret_code === 0 ? (tRes.value.data?.ticker_list || []) : null,
+        tickerErr: tRes.status === 'fulfilled' && tRes.value?.ret_code !== 0 ? tRes.value?.ret_msg : null,
+        book: bRes.status === 'fulfilled' && bRes.value?.ret_code === 0 ? bRes.value.data : null,
+        bookErr: bRes.status === 'fulfilled' && bRes.value?.ret_code !== 0 ? bRes.value?.ret_msg : null
+      };
+    }
+
+    function renderMoomooTape(stock, tape) {
+      const panel = document.getElementById('moomooTapePanel');
+      if (!panel) return;
+      if (state.provider !== 'moomoo' || !state.moomooToken) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+
+      const statusEl = document.getElementById('moomooTapeStatus');
+      const nowStr = new Date().toLocaleTimeString('ja-JP', { hour12: false });
+      statusEl.textContent = `最終受信 ${nowStr}`;
+
+      // Render Order Book
+      const bookEl = document.getElementById('moomooOrderBookBody');
+      if (tape.book && (tape.book.ask_list?.length || tape.book.bid_list?.length)) {
+        const scale = Math.pow(10, tape.book.volume_precision || 0);
+        const asks = (tape.book.ask_list || []).slice(0, 5).reverse();
+        const bids = (tape.book.bid_list || []).slice(0, 5);
+        const maxVol = Math.max(
+          ...asks.map(a => (a.volume || 0) / scale),
+          ...bids.map(b => (b.volume || 0) / scale),
+          1
+        );
+        let html = '';
+        asks.forEach(a => {
+          const v = Math.round((a.volume || 0) / scale);
+          const pct = Math.min(100, Math.round((v / maxVol) * 100));
+          html += `<div class="relative flex items-center justify-between px-2 py-0.5 rounded overflow-hidden">
+            <div class="absolute right-0 top-0 bottom-0 bg-rose-500/15" style="width:${pct}%"></div>
+            <span class="relative text-rose-400">売 ${formatPrice(a.price, stock.currency)}</span>
+            <span class="relative text-slate-300">${v.toLocaleString()}</span>
+          </div>`;
+        });
+        html += '<div class="border-t border-slate-700/80 my-1"></div>';
+        bids.forEach(b => {
+          const v = Math.round((b.volume || 0) / scale);
+          const pct = Math.min(100, Math.round((v / maxVol) * 100));
+          html += `<div class="relative flex items-center justify-between px-2 py-0.5 rounded overflow-hidden">
+            <div class="absolute right-0 top-0 bottom-0 bg-emerald-500/15" style="width:${pct}%"></div>
+            <span class="relative text-emerald-400">買 ${formatPrice(b.price, stock.currency)}</span>
+            <span class="relative text-slate-300">${v.toLocaleString()}</span>
+          </div>`;
+        });
+        bookEl.innerHTML = html;
+      } else {
+        bookEl.innerHTML = `<div class="text-slate-500 text-center py-4">${tape.bookErr || '板情報データなし（市場時間外または権限未付与）'}</div>`;
+      }
+
+      // Render Tick-by-Tick Trades
+      const tickEl = document.getElementById('moomooTickerBody');
+      if (tape.tickers && tape.tickers.length > 0) {
+        tickEl.innerHTML = tape.tickers.map((t, idx) => {
+          const d = new Date(t.time);
+          const ts = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}.${String(d.getMilliseconds()).padStart(3,'0')}`;
+          const dir = t.dir ?? t.ticker_direction;
+          const isBuy = dir === 1 || dir === 'BUY' || dir === 'UP';
+          const isSell = dir === 2 || dir === 'SELL' || dir === 'DOWN';
+          const dirCls = isBuy ? 'text-emerald-400' : isSell ? 'text-rose-400' : 'text-slate-400';
+          const dirLbl = isBuy ? '買' : isSell ? '売' : '・';
+          const rowBg = idx === 0 ? 'bg-slate-800/70' : '';
+          return `<div class="flex items-center justify-between px-2 py-0.5 rounded ${rowBg}">
+            <span class="text-slate-400 text-[11px]">${ts}</span>
+            <span class="${dirCls} font-semibold">${formatPrice(t.price, stock.currency)}</span>
+            <span class="text-slate-200">${Number(t.volume || 0).toLocaleString()}</span>
+            <span class="${dirCls} text-[11px] font-bold">${dirLbl}</span>
+          </div>`;
+        }).join('');
+      } else {
+        tickEl.innerHTML = `<div class="text-slate-500 text-center py-4">${tape.tickerErr || '歩み値データなし（市場時間外）'}</div>`;
+      }
+    }
+
+    async function searchTwelveDataSymbols(query) {
+      if (!state.apiKey) return [];
+      try {
+        const url = `https://api.twelvedata.com/symbol_search?symbol=${encodeURIComponent(query)}&outputsize=12&apikey=${encodeURIComponent(state.apiKey)}`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+        if (!Array.isArray(data.data)) return [];
+        return data.data.filter(item =>
+          ['XTKS', 'XJPX', 'XNGS', 'XNAS', 'XNYS'].includes(item.mic_code) ||
+          ['TSE', 'JPX', 'NASDAQ', 'NYSE'].includes(item.exchange)
+        ).slice(0, 8);
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function searchYahooSymbols(query) {
+      try {
+        const targetUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(query)}&quotesCount=10&newsCount=0`;
+        const candidates = [];
+        if (state.yfProxyUrl) candidates.push(state.yfProxyUrl);
+        if (state.activeYfProxy !== null && !candidates.includes(state.activeYfProxy)) candidates.push(state.activeYfProxy);
+        YF_PROXY_CANDIDATES.forEach(p => { if (!candidates.includes(p)) candidates.push(p); });
+
+        for (const proxy of candidates) {
+          const url = proxy ? `${proxy}${encodeURIComponent(targetUrl)}` : targetUrl;
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 5000);
+            const resp = await fetch(url, { signal: ctrl.signal });
+            clearTimeout(timer);
+            if (!resp.ok) continue;
+            const data = await resp.json();
+            if (Array.isArray(data.quotes)) {
+              return data.quotes
+                .filter(q => ['TYO', 'JPX', 'NMS', 'NGM', 'NCM', 'NAS', 'NYQ', 'NYSE'].includes(q.exchange) || (q.symbol && q.symbol.endsWith('.T')))
+                .slice(0, 8)
+                .map(q => {
+                  const isTSE = q.symbol.endsWith('.T') || q.exchange === 'TYO' || q.exchange === 'JPX';
+                  const isNYSE = q.exchange === 'NYQ' || q.exchange === 'NYSE';
+                  const cleanSym = isTSE ? q.symbol.replace(/\.T$/, '') : q.symbol;
+                  const market = isTSE ? 'TSE' : isNYSE ? 'NYSE' : 'NASDAQ';
+                  return {
+                    symbol: cleanSym,
+                    name: q.shortname || q.longname || cleanSym,
+                    enName: q.longname || q.shortname || cleanSym,
+                    market,
+                    mic: market === 'TSE' ? 'XTKS' : market === 'NYSE' ? 'XNYS' : 'XNGS',
+                    currency: market === 'TSE' ? 'JPY' : 'USD',
+                    sector: q.sectorDisp || q.quoteType || '株式'
+                  };
+                });
+            }
+          } catch (e) { /* next proxy */ }
+        }
+      } catch (e) { /* ignore */ }
+      return [];
+    }
+
+    async function loadActiveStockData(forceFetch = false) {
+      const stock = getActiveStock();
+      const cacheKey = `${state.provider}:${stockKey(stock)}:${state.timeframe}`;
+      const overlay = document.getElementById('chartLoadingOverlay');
+      const loadingText = document.getElementById('loadingOverlayText');
+
+      let bars = null;
+      const cached = state.seriesCache[cacheKey];
+      const cacheValid = cached && (Date.now() - cached.fetchedAt < 45000) && !forceFetch;
+
+      hideChartEmpty();
+      let errorMsg = '';
+
+      const mmPanel = document.getElementById('moomooTapePanel');
+      if (mmPanel && (state.provider !== 'moomoo' || !state.moomooToken)) {
+        mmPanel.classList.add('hidden');
+      }
+
+      if (state.provider === 'moomoo') {
+        if (!state.moomooToken) {
+          errorMsg = 'Moomoo証券から実際の株価を取得するには、右上の「API設定」から Moomoo OpenAPI Access Token を入力してください。';
+        } else if (cacheValid) {
+          bars = cached.bars;
+        } else {
+          loadingText.textContent = 'Moomoo証券 OpenAPIから実際の株価を取得中...';
+          overlay.classList.remove('hidden');
+          try {
+            const [mm, tape] = await Promise.all([
+              fetchMoomooData(stock, state.timeframe),
+              fetchMoomooRealtimeTape(stock)
+            ]);
+            bars = mm.bars;
+            renderMoomooTape(stock, tape);
+            state.seriesCache[cacheKey] = { bars, fetchedAt: Date.now() };
+            state.quotes[stockKey(stock)] = mm.quote;
+            if (mm.quote.name && stock.name === stock.symbol) {
+              stock.name = mm.quote.name;
+            }
+          } catch (err) {
+            errorMsg = `Moomoo証券 APIエラー: ${err.message}`;
+            showToast(errorMsg, 'error');
+          } finally {
+            overlay.classList.add('hidden');
+          }
+        }
+      } else if (state.provider === 'yahoo') {
+        if (cacheValid) {
+          bars = cached.bars;
+        } else {
+          loadingText.textContent = 'Yahoo Financeから実際の株価を取得中...';
+          overlay.classList.remove('hidden');
+          try {
+            const yf = await fetchYahooFinance(stock, state.timeframe);
+            bars = yf.bars;
+            state.seriesCache[cacheKey] = { bars, fetchedAt: Date.now() };
+            state.quotes[stockKey(stock)] = yf.quote;
+            if (yf.quote.name && stock.name === stock.symbol) {
+              stock.name = yf.quote.name;
+            }
+          } catch (err) {
+            errorMsg = `Yahoo Finance からの取得に失敗しました (${err.message})。ブラウザのCORS制限がある場合は「API設定」からCORSプロキシを設定するか、取得先をTwelve Dataに切り替えてください。`;
+            showToast(errorMsg, 'error');
+          } finally {
+            overlay.classList.add('hidden');
+          }
+        }
+      } else if (state.apiKey) {
+        if (cacheValid) {
+          bars = cached.bars;
+        } else {
+          loadingText.textContent = 'Twelve Data APIから実際の株価を取得中...';
+          overlay.classList.remove('hidden');
+          try {
+            const [tsBars, quote] = await Promise.all([
+              fetchTwelveDataTimeSeries(stock, state.timeframe),
+              fetchTwelveDataQuote(stock)
+            ]);
+            bars = tsBars;
+            state.seriesCache[cacheKey] = { bars, fetchedAt: Date.now() };
+            state.quotes[stockKey(stock)] = quote;
+            if (quote.name && stock.name === stock.symbol) {
+              stock.name = quote.name;
+            }
+          } catch (err) {
+            errorMsg = `Twelve Data APIエラー: ${err.message}`;
+            showToast(errorMsg, 'error');
+          } finally {
+            overlay.classList.add('hidden');
+          }
+        }
+      } else {
+        errorMsg = '実際の株価を表示するには、右上の「API設定」から Twelve Data の APIキーを入力するか、上部の取得先を「Yahoo Finance」に切り替えてください。';
+      }
+
+      state.activeBars = bars || [];
+      updateHeaderQuote(stock, state.activeBars);
+      renderWatchlist();
+
+      if (state.activeBars.length > 0) {
+        drawAllCharts();
+        runAiAnalysis();
+      } else {
+        clearChartsAndAnalysis(errorMsg || '実際の株価データを取得できませんでした。');
+        const emptyTitle = state.provider === 'yahoo'
+          ? 'Yahoo Finance 接続エラー'
+          : state.provider === 'moomoo'
+            ? (state.moomooToken ? 'Moomoo証券 接続エラー' : 'Moomoo証券 Access Token が必要です')
+            : 'Twelve Data APIキーが必要です';
+        showChartEmpty(emptyTitle, errorMsg);
+      }
+      updateLastUpdated();
+    }
+
+    function flashPriceHighlight(prevPrice, newPrice) {
+      if (prevPrice == null || newPrice == null || prevPrice === newPrice) return;
+      const el = document.getElementById('activePrice');
+      if (!el) return;
+      const cls = newPrice > prevPrice ? 'text-emerald-400' : 'text-rose-400';
+      el.classList.remove('text-white', 'text-emerald-400', 'text-rose-400');
+      el.classList.add(cls);
+      setTimeout(() => {
+        el.classList.remove('text-emerald-400', 'text-rose-400');
+        el.classList.add('text-white');
+      }, 650);
+    }
+
+    function applyLiveQuoteAndBars(stock, newQuote, newBars) {
+      const k = stockKey(stock);
+      const prevPrice = state.quotes[k]?.price ?? null;
+      state.quotes[k] = newQuote;
+
+      if (Array.isArray(newBars) && newBars.length > 0) {
+        state.activeBars = newBars;
+        const cacheKey = `${state.provider}:${k}:${state.timeframe}`;
+        state.seriesCache[cacheKey] = { bars: newBars, fetchedAt: Date.now() };
+      } else if (state.activeBars.length > 0 && newQuote.price != null) {
+        const last = state.activeBars[state.activeBars.length - 1];
+        last.close = newQuote.price;
+        last.high = Math.max(last.high, newQuote.price);
+        last.low = Math.min(last.low, newQuote.price);
+      }
+
+      updateHeaderQuote(stock, state.activeBars);
+      flashPriceHighlight(prevPrice, newQuote.price);
+      renderWatchlist();
+      if (state.activeBars.length > 0) {
+        drawAllCharts();
+      }
+      updateLastUpdated();
+    }
+
+    function tickRealtimeUpdate() {
+      const icon = document.getElementById('refreshIcon');
+      if (icon) icon.classList.add('animate-spin');
+      const stopSpin = () => { if (icon) icon.classList.remove('animate-spin'); };
+
+      const stock = getActiveStock();
+      if (state.provider === 'moomoo' && state.moomooToken) {
+        Promise.all([
+          fetchMoomooData(stock, state.timeframe),
+          fetchMoomooRealtimeTape(stock)
+        ])
+          .then(([mm, tape]) => {
+            if (tape.tickers && tape.tickers[0]?.price != null) {
+              mm.quote.price = Number(tape.tickers[0].price);
+            }
+            applyLiveQuoteAndBars(stock, mm.quote, mm.bars);
+            renderMoomooTape(stock, tape);
+          })
+          .catch(() => {})
+          .finally(stopSpin);
+      } else if (state.provider === 'yahoo') {
+        fetchYahooFinance(stock, state.timeframe)
+          .then(yf => applyLiveQuoteAndBars(stock, yf.quote, yf.bars))
+          .catch(() => {})
+          .finally(stopSpin);
+      } else if (state.apiKey) {
+        fetchTwelveDataQuote(stock)
+          .then(quote => applyLiveQuoteAndBars(stock, quote, null))
+          .catch(() => {})
+          .finally(stopSpin);
+      } else {
+        stopSpin();
+      }
+    }
+
+    function updateLiveToggleUI() {
+      const btn = document.getElementById('liveToggleBtn');
+      const dot = document.getElementById('liveToggleDot');
+      const txt = document.getElementById('liveToggleText');
+      if (!btn || !dot || !txt) return;
+      if (state.pollIntervalMs > 0) {
+        btn.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot';
+        txt.textContent = 'LIVE';
+      } else {
+        btn.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-800 text-slate-400 border border-slate-700 transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+        txt.textContent = '停止中';
+      }
+    }
+
+    function resetPolling() {
+      if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+      }
+      if (state.pollIntervalMs > 0) {
+        state.pollTimer = setInterval(tickRealtimeUpdate, state.pollIntervalMs);
+      }
+      updateLiveToggleUI();
+    }
+
+    function updateLastUpdated() {
+      const now = new Date();
+      const str = now.toLocaleTimeString('ja-JP', { hour12: false });
+      document.getElementById('lastUpdatedText').textContent = `最終更新: ${str}`;
+    }
+
+    function updateHeaderQuote(stock, bars) {
+      const q = state.quotes[stockKey(stock)] || {};
+      const lastBar = bars && bars.length ? bars[bars.length - 1] : null;
+      const price = q.price ?? (lastBar ? lastBar.close : null);
+      const change = q.change ?? null;
+      const pct = q.percent_change ?? null;
+      const isUp = (change ?? 0) >= 0;
+
+      document.getElementById('activeExchangeBadge').textContent = `${stock.market === 'TSE' ? '東証' : stock.market} (${stock.mic})`;
+      document.getElementById('activeSymbolCode').textContent = stock.symbol;
+      document.getElementById('activeSectorBadge').textContent = stock.sector || '';
+      document.getElementById('activeCompanyName').textContent = stock.name;
+
+      document.getElementById('activePrice').textContent = price != null ? formatPrice(price, stock.currency) : '--';
+      const chgEl = document.getElementById('activeChange');
+      if (change != null && pct != null) {
+        chgEl.className = `text-sm font-mono tabular-nums font-medium ${isUp ? 'text-emerald-400' : 'text-rose-400'}`;
+        const sign = isUp ? '+' : '';
+        const chgFormatted = stock.currency === 'JPY' ? change.toFixed(1) : change.toFixed(2);
+        chgEl.textContent = `${sign}${chgFormatted} (${sign}${pct.toFixed(2)}%)`;
+      } else {
+        chgEl.className = 'text-sm font-mono tabular-nums font-medium text-slate-400';
+        chgEl.textContent = '実データ未取得';
+      }
+
+      document.getElementById('statOpen').textContent = formatPrice(q.open ?? lastBar?.open, stock.currency);
+      document.getElementById('statHigh').textContent = formatPrice(q.high ?? lastBar?.high, stock.currency);
+      document.getElementById('statLow').textContent = formatPrice(q.low ?? lastBar?.low, stock.currency);
+      document.getElementById('statVolume').textContent = formatVolume(q.volume ?? lastBar?.volume);
+    }
+
+    function renderWatchlist() {
+      const container = document.getElementById('watchlistContainer');
+      const filtered = state.stocks.filter(s => state.marketFilter === 'ALL' || s.market === state.marketFilter);
+      document.getElementById('watchlistCount').textContent = `${filtered.length}銘柄`;
+
+      container.innerHTML = '';
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="text-xs text-slate-500 text-center py-6">該当する銘柄がありません</div>';
+        return;
+      }
+      filtered.forEach(stock => {
+        const k = stockKey(stock);
+        const q = state.quotes[k];
+        const isSelected = k === state.selectedKey;
+        const hasQ = q && q.price != null;
+        const isUp = hasQ && q.percent_change >= 0;
+
+        const row = document.createElement('div');
+        row.className = `group w-full rounded-lg border transition flex items-center justify-between gap-1.5 pr-1.5 ${
+          isSelected
+            ? 'bg-blue-600/15 border-blue-500/60 shadow-inner'
+            : 'bg-terminal-bg/70 border-terminal-border/70 hover:bg-terminal-hover hover:border-slate-700'
+        }`;
+
+        const selectBtn = document.createElement('button');
+        selectBtn.type = 'button';
+        selectBtn.className = 'flex-1 min-w-0 text-left px-3 py-2.5 flex items-center justify-between gap-2';
+        selectBtn.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-xs font-bold text-white">${stock.symbol}</span>
+              <span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 border border-slate-700">${stock.market === 'TSE' ? '東証' : stock.market}</span>
+            </div>
+            <div class="text-xs text-slate-400 truncate mt-0.5">${stock.name}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-mono text-xs font-semibold tabular-nums text-white">${hasQ ? formatPrice(q.price, stock.currency) : '--'}</div>
+            <div class="font-mono text-[11px] tabular-nums font-medium ${hasQ ? (isUp ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500'}">
+              ${hasQ ? `${isUp ? '+' : ''}${q.percent_change.toFixed(2)}%` : '未取得'}
+            </div>
+          </div>
+        `;
+        selectBtn.addEventListener('click', () => {
+          state.selectedKey = k;
+          state.hoverIndex = -1;
+          loadActiveStockData(false);
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.title = `${stock.name} を削除`;
+        delBtn.className = 'p-1.5 rounded-md text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0';
+        delBtn.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+        delBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          removeStockFromWatchlist(k, stock.name);
+        });
+
+        row.appendChild(selectBtn);
+        row.appendChild(delBtn);
+        container.appendChild(row);
+      });
+    }
+
+    function removeStockFromWatchlist(key, label) {
+      if (state.stocks.length <= 1) {
+        showToast('最後の1銘柄は削除できません', 'warn');
+        return;
+      }
+      state.stocks = state.stocks.filter(s => stockKey(s) !== key);
+      saveStoredWatchlist(state.stocks);
+      if (state.selectedKey === key) {
+        state.selectedKey = stockKey(state.stocks[0]);
+        state.hoverIndex = -1;
+        loadActiveStockData(false);
+      } else {
+        renderWatchlist();
+      }
+      showToast(`${label} をウォッチリストから削除しました`, 'info');
+    }
+
+    function addOrSelectStock(stockObj) {
+      const k = stockKey(stockObj);
+      if (!state.stocks.find(s => stockKey(s) === k)) {
+        state.stocks.unshift(stockObj);
+        saveStoredWatchlist(state.stocks);
+      }
+      state.selectedKey = k;
+      state.hoverIndex = -1;
+      loadActiveStockData(true);
+    }
+
+    function matchLocalStocks(q) {
+      const qLow = q.trim().toLowerCase();
+      if (!qLow) return [];
+      const isNumeric = /^\d+$/.test(qLow);
+      const isShortTicker = /^[a-z0-9.]{1,5}$/i.test(qLow);
+
+      const pool = [...state.stocks];
+      STOCK_DIRECTORY.forEach(d => {
+        if (!pool.find(s => stockKey(s) === stockKey(d))) pool.push(d);
+      });
+
+      const scored = [];
+      pool.forEach(s => {
+        const symLow = s.symbol.toLowerCase();
+        const nameLow = (s.name || '').toLowerCase();
+        const enLow = (s.enName || '').toLowerCase();
+        const aliasTokens = (s.aliases || '').toLowerCase().split(/\s+/).filter(Boolean);
+
+        let score = 0;
+        if (symLow === qLow) score = 100;
+        else if (symLow.startsWith(qLow)) score = 80;
+        else if (!isNumeric && nameLow.includes(qLow)) score = 70;
+        else if (!isNumeric && enLow.includes(qLow)) score = 65;
+        else if (!isNumeric && !isShortTicker && aliasTokens.some(t => t.includes(qLow))) score = 50;
+        else if (!isNumeric && isShortTicker && aliasTokens.some(t => t === qLow)) score = 55;
+
+        if (score > 0) scored.push({ stock: s, score });
+      });
+
+      scored.sort((a, b) => b.score - a.score);
+      return scored.map(x => x.stock).slice(0, 10);
+    }
+
+    function calcSMA(values, period) {
+      const res = new Array(values.length).fill(null);
+      let sum = 0;
+      for (let i = 0; i < values.length; i++) {
+        sum += values[i];
+        if (i >= period) sum -= values[i - period];
+        if (i >= period - 1) res[i] = sum / period;
+      }
+      return res;
+    }
+
+    function calcEMA(values, period) {
+      const res = new Array(values.length).fill(null);
+      const k = 2 / (period + 1);
+      let ema = null;
+      for (let i = 0; i < values.length; i++) {
+        if (i < period - 1) continue;
+        if (ema === null) {
+          let sum = 0;
+          for (let j = i - period + 1; j <= i; j++) sum += values[j];
+          ema = sum / period;
+        } else {
+          ema = values[i] * k + ema * (1 - k);
+        }
+        res[i] = ema;
+      }
+      return res;
+    }
+
+    function calcBollinger(values, period = 20, mult = 2) {
+      const sma = calcSMA(values, period);
+      const upper = new Array(values.length).fill(null);
+      const lower = new Array(values.length).fill(null);
+      for (let i = period - 1; i < values.length; i++) {
+        const mean = sma[i];
+        let sq = 0;
+        for (let j = i - period + 1; j <= i; j++) {
+          sq += Math.pow(values[j] - mean, 2);
+        }
+        const std = Math.sqrt(sq / period);
+        upper[i] = mean + mult * std;
+        lower[i] = mean - mult * std;
+      }
+      return { middle: sma, upper, lower };
+    }
+
+    function calcRSI(values, period = 14) {
+      const res = new Array(values.length).fill(null);
+      if (values.length <= period) return res;
+      let gains = 0, losses = 0;
+      for (let i = 1; i <= period; i++) {
+        const diff = values[i] - values[i - 1];
+        if (diff >= 0) gains += diff;
+        else losses -= diff;
+      }
+      let avgGain = gains / period;
+      let avgLoss = losses / period;
+      res[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+
+      for (let i = period + 1; i < values.length; i++) {
+        const diff = values[i] - values[i - 1];
+        const g = diff > 0 ? diff : 0;
+        const l = diff < 0 ? -diff : 0;
+        avgGain = (avgGain * (period - 1) + g) / period;
+        avgLoss = (avgLoss * (period - 1) + l) / period;
+        res[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+      }
+      return res;
+    }
+
+    function calcMACD(values) {
+      const ema12 = calcEMA(values, 12);
+      const ema26 = calcEMA(values, 26);
+      const macdLine = values.map((_, i) => (ema12[i] !== null && ema26[i] !== null) ? ema12[i] - ema26[i] : null);
+      const validStart = macdLine.findIndex(v => v !== null);
+      const signalLine = new Array(values.length).fill(null);
+      if (validStart !== -1) {
+        const sub = macdLine.slice(validStart);
+        const sig = calcEMA(sub, 9);
+        for (let i = 0; i < sig.length; i++) {
+          signalLine[validStart + i] = sig[i];
+        }
+      }
+      const hist = values.map((_, i) => (macdLine[i] !== null && signalLine[i] !== null) ? macdLine[i] - signalLine[i] : null);
+      return { macdLine, signalLine, hist };
+    }
+
+    function setupCanvas(canvas) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(rect.width * dpr, 100);
+      canvas.height = Math.max(rect.height * dpr, 80);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: rect.width, h: rect.height };
+    }
+
+    function drawAllCharts() {
+      const bars = state.activeBars;
+      if (!bars || bars.length === 0) return;
+      const closes = bars.map(b => b.close);
+      const sma20 = calcSMA(closes, 20);
+      const sma50 = calcSMA(closes, 50);
+      const bb = calcBollinger(closes, 20, 2);
+      const rsi = calcRSI(closes, 14);
+      const macd = calcMACD(closes);
+
+      drawMainChart(bars, sma20, sma50, bb);
+      drawRSIChart(rsi);
+      drawMACDChart(macd);
+      updateLegend(state.hoverIndex >= 0 ? state.hoverIndex : bars.length - 1, bars, sma20);
+    }
+
+    function drawMainChart(bars, sma20, sma50, bb) {
+      const canvas = document.getElementById('mainChartCanvas');
+      const { ctx, w, h } = setupCanvas(canvas);
+      const stock = getActiveStock();
+
+      const padL = 12, padR = 68, padT = 16, padB = 26;
+      const volH = Math.round((h - padT - padB) * 0.18);
+      const priceH = (h - padT - padB) - volH - 8;
+      const plotW = w - padL - padR;
+
+      ctx.clearRect(0, 0, w, h);
+
+      let minP = Infinity, maxP = -Infinity, maxVol = 1;
+      bars.forEach((b, i) => {
+        minP = Math.min(minP, b.low);
+        maxP = Math.max(maxP, b.high);
+        if (state.showBB && bb.upper[i] !== null) {
+          maxP = Math.max(maxP, bb.upper[i]);
+          minP = Math.min(minP, bb.lower[i]);
+        }
+        maxVol = Math.max(maxVol, b.volume || 1);
+      });
+      const rangeP = maxP - minP || 1;
+      minP -= rangeP * 0.05;
+      maxP += rangeP * 0.05;
+
+      const yPrice = p => padT + ((maxP - p) / (maxP - minP)) * priceH;
+      const xAt = i => padL + ((i + 0.5) / bars.length) * plotW;
+      const barW = Math.max(2, Math.min(14, (plotW / bars.length) * 0.68));
+
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px JetBrains Mono, monospace';
+      ctx.textAlign = 'left';
+
+      const gridSteps = 5;
+      for (let g = 0; g <= gridSteps; g++) {
+        const val = minP + ((maxP - minP) * g) / gridSteps;
+        const y = yPrice(val);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        const label = stock.currency === 'JPY' ? Math.round(val).toLocaleString() : val.toFixed(2);
+        ctx.fillText(label, w - padR + 6, y + 4);
+      }
+
+      const xStep = Math.max(1, Math.floor(bars.length / 6));
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#64748b';
+      for (let i = 0; i < bars.length; i += xStep) {
+        const x = xAt(i);
+        ctx.fillText(bars[i].datetime.slice(0, 11), x, h - 8);
+      }
+
+      const volBaseY = h - padB;
+      bars.forEach((b, i) => {
+        const x = xAt(i);
+        const vh = ((b.volume || 0) / maxVol) * volH;
+        const isUp = b.close >= b.open;
+        ctx.fillStyle = isUp ? 'rgba(16, 185, 129, 0.28)' : 'rgba(239, 68, 68, 0.28)';
+        ctx.fillRect(x - barW / 2, volBaseY - vh, barW, vh);
+      });
+
+      if (state.showBB) {
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.08)';
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < bars.length; i++) {
+          if (bb.upper[i] === null) continue;
+          const x = xAt(i), y = yPrice(bb.upper[i]);
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        }
+        for (let i = bars.length - 1; i >= 0; i--) {
+          if (bb.lower[i] === null) continue;
+          ctx.lineTo(xAt(i), yPrice(bb.lower[i]));
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        drawOverlayLine(ctx, bb.upper, xAt, yPrice, 'rgba(168, 85, 247, 0.65)', 1);
+        drawOverlayLine(ctx, bb.lower, xAt, yPrice, 'rgba(168, 85, 247, 0.65)', 1);
+      }
+
+      if (state.chartType === 'candlestick') {
+        bars.forEach((b, i) => {
+          const x = xAt(i);
+          const isUp = b.close >= b.open;
+          const color = isUp ? '#10b981' : '#ef4444';
+          ctx.strokeStyle = color;
+          ctx.fillStyle = color;
+          ctx.lineWidth = 1.2;
+
+          ctx.beginPath();
+          ctx.moveTo(x, yPrice(b.high));
+          ctx.lineTo(x, yPrice(b.low));
+          ctx.stroke();
+
+          const yO = yPrice(b.open);
+          const yC = yPrice(b.close);
+          const bodyTop = Math.min(yO, yC);
+          const bodyH = Math.max(1.5, Math.abs(yC - yO));
+          ctx.fillRect(x - barW / 2, bodyTop, barW, bodyH);
+        });
+      } else {
+        const isOverallUp = bars[bars.length - 1].close >= bars[0].open;
+        const lineColor = isOverallUp ? '#10b981' : '#ef4444';
+        const grad = ctx.createLinearGradient(0, padT, 0, padT + priceH);
+        grad.addColorStop(0, isOverallUp ? 'rgba(16, 185, 129, 0.32)' : 'rgba(239, 68, 68, 0.32)');
+        grad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
+
+        ctx.beginPath();
+        bars.forEach((b, i) => {
+          const x = xAt(i), y = yPrice(b.close);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = lineColor;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.lineTo(xAt(bars.length - 1), padT + priceH);
+        ctx.lineTo(xAt(0), padT + priceH);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+
+      if (state.showSMA) {
+        drawOverlayLine(ctx, sma20, xAt, yPrice, '#f59e0b', 1.4);
+        drawOverlayLine(ctx, sma50, xAt, yPrice, '#38bdf8', 1.4);
+      }
+
+      const lastClose = bars[bars.length - 1].close;
+      const lastY = yPrice(lastClose);
+      ctx.fillStyle = bars[bars.length - 1].close >= bars[bars.length - 1].open ? '#059669' : '#dc2626';
+      ctx.fillRect(w - padR + 2, lastY - 9, padR - 4, 18);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      const lastLbl = stock.currency === 'JPY' ? Math.round(lastClose).toLocaleString() : lastClose.toFixed(2);
+      ctx.fillText(lastLbl, w - padR + 6, lastY + 4);
+
+      if (state.hoverIndex >= 0 && state.hoverIndex < bars.length) {
+        const hx = xAt(state.hoverIndex);
+        const hy = yPrice(bars[state.hoverIndex].close);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(hx, padT);
+        ctx.lineTo(hx, h - padB);
+        ctx.moveTo(padL, hy);
+        ctx.lineTo(w - padR, hy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    function drawOverlayLine(ctx, series, xAt, yPrice, color, width) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      let started = false;
+      series.forEach((v, i) => {
+        if (v === null) return;
+        const x = xAt(i), y = yPrice(v);
+        if (!started) { ctx.moveTo(x, y); started = true; }
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function drawRSIChart(rsi) {
+      const canvas = document.getElementById('rsiCanvas');
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 6, padR = 32, padT = 8, padB = 8;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const yAt = v => padT + ((100 - v) / 100) * plotH;
+      const xAt = i => padL + ((i + 0.5) / rsi.length) * plotW;
+
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.06)';
+      ctx.fillRect(padL, yAt(70), plotW, yAt(30) - yAt(70));
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(padL, yAt(70)); ctx.lineTo(w - padR, yAt(70)); ctx.stroke();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.35)';
+      ctx.beginPath(); ctx.moveTo(padL, yAt(30)); ctx.lineTo(w - padR, yAt(30)); ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillText('70', w - padR + 4, yAt(70) + 3);
+      ctx.fillText('30', w - padR + 4, yAt(30) + 3);
+
+      drawOverlayLine(ctx, rsi, xAt, yAt, '#a78bfa', 1.6);
+
+      const latest = [...rsi].reverse().find(v => v !== null);
+      const badge = document.getElementById('rsiLatestBadge');
+      if (latest !== undefined) {
+        badge.textContent = latest.toFixed(1);
+        badge.className = `font-mono tabular-nums ${latest >= 70 ? 'text-rose-400' : latest <= 30 ? 'text-emerald-400' : 'text-slate-200'}`;
+      }
+    }
+
+    function drawMACDChart(macd) {
+      const canvas = document.getElementById('macdCanvas');
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 6, padR = 38, padT = 8, padB = 8;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const allVals = [...macd.macdLine, ...macd.signalLine, ...macd.hist].filter(v => v !== null);
+      if (!allVals.length) return;
+
+      const maxAbs = Math.max(...allVals.map(Math.abs), 0.01) * 1.15;
+      const yAt = v => padT + ((maxAbs - v) / (2 * maxAbs)) * plotH;
+      const xAt = i => padL + ((i + 0.5) / macd.macdLine.length) * plotW;
+      const zeroY = yAt(0);
+
+      ctx.strokeStyle = '#334155';
+      ctx.beginPath(); ctx.moveTo(padL, zeroY); ctx.lineTo(w - padR, zeroY); ctx.stroke();
+
+      const barW = Math.max(1.5, (plotW / macd.hist.length) * 0.6);
+      macd.hist.forEach((v, i) => {
+        if (v === null) return;
+        ctx.fillStyle = v >= 0 ? 'rgba(16, 185, 129, 0.55)' : 'rgba(239, 68, 68, 0.55)';
+        const y = yAt(v);
+        ctx.fillRect(xAt(i) - barW / 2, Math.min(y, zeroY), barW, Math.max(1, Math.abs(y - zeroY)));
+      });
+
+      drawOverlayLine(ctx, macd.macdLine, xAt, yAt, '#38bdf8', 1.4);
+      drawOverlayLine(ctx, macd.signalLine, xAt, yAt, '#f59e0b', 1.4);
+
+      const lastM = [...macd.macdLine].reverse().find(v => v !== null);
+      const lastS = [...macd.signalLine].reverse().find(v => v !== null);
+      const badge = document.getElementById('macdLatestBadge');
+      if (lastM !== undefined && lastS !== undefined) {
+        badge.textContent = `${lastM.toFixed(2)} / ${lastS.toFixed(2)}`;
+        badge.className = `font-mono tabular-nums ${lastM >= lastS ? 'text-emerald-400' : 'text-rose-400'}`;
+      }
+    }
+
+    function updateLegend(idx, bars, sma20) {
+      const b = bars[idx];
+      if (!b) return;
+      const stock = getActiveStock();
+      document.getElementById('legTime').textContent = b.datetime;
+      document.getElementById('legOpen').textContent = formatPrice(b.open, stock.currency);
+      document.getElementById('legHigh').textContent = formatPrice(b.high, stock.currency);
+      document.getElementById('legLow').textContent = formatPrice(b.low, stock.currency);
+      document.getElementById('legClose').textContent = formatPrice(b.close, stock.currency);
+      document.getElementById('legVol').textContent = formatVolume(b.volume);
+      const s20 = sma20[idx];
+      document.getElementById('legSMA').textContent = s20 ? `SMA20: ${formatPrice(s20, stock.currency)}` : 'SMA20: --';
+    }
+
+    function updateAiEngineBadge(modeText, isGemini) {
+      const b = document.getElementById('aiEngineBadge');
+      if (!b) return;
+      b.textContent = modeText;
+      b.className = isGemini
+        ? 'px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
+        : 'px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700';
+    }
+
+    function parseGeminiJson(rawText) {
+      let cleaned = rawText.trim();
+      cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      try {
+        return JSON.parse(cleaned);
+      } catch (e) {
+        const m = cleaned.match(/\{[\s\S]*\}/);
+        if (m) return JSON.parse(m[0]);
+        throw new Error('Gemini応答のJSON解析に失敗しました');
+      }
+    }
+
+    async function callGeminiStockAnalysis(stock, tfLabel, metrics, recentBars) {
+      const models = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
+      const recentSummary = recentBars.slice(-15).map(b =>
+        `${b.datetime}: O=${b.open.toFixed(2)}, H=${b.high.toFixed(2)}, L=${b.low.toFixed(2)}, C=${b.close.toFixed(2)}, V=${b.volume}`
+      ).join('\n');
+
+      const prompt = `あなたは経験豊富な機関投資家向け株式アナリストです。以下の実データに基づき、投資家向けに分かりやすく深い銘柄分析と売買提案を日本語で作成してください。
+
+【銘柄情報】
+- 銘柄: ${stock.name} (${stock.symbol})
+- 市場: ${stock.market} (${stock.mic}) / セクター: ${stock.sector || '株式'} / 通貨: ${stock.currency}
+- 分析時間足: ${tfLabel}
+
+【算出済みテクニカル指標】
+- 現在値: ${metrics.last}
+- SMA20: ${metrics.curSma20.toFixed(2)} / SMA50: ${metrics.curSma50.toFixed(2)}
+- RSI(14): ${metrics.curRsi.toFixed(1)}
+- MACD: ${metrics.curMacd.toFixed(3)} / Signal: ${metrics.curSig.toFixed(3)}
+- 直近サポート: ${metrics.support.toFixed(2)} / 直近レジスタンス: ${metrics.resistance.toFixed(2)}
+- 期間ボラティリティ(標準偏差): ${metrics.volPct.toFixed(2)}% / 出来高比(20期間平均比): ${metrics.volRatio.toFixed(2)}x
+
+【直近15本の価格推移】
+${recentSummary}
+
+以下のJSON形式で厳密に出力してください:
+{
+  "verdict_ja": "強い買い (STRONG BUY) | 買い (BUY) | 中立・様子見 (HOLD) | 売り (SELL) | 強い売り (STRONG SELL) のいずれか1つ",
+  "score": 0から100の整数(100が最も強気),
+  "target_price": 数値(目標価格目安),
+  "stop_loss": 数値(損切り目安),
+  "trend_label": "短いトレンド評価(例: 強い上昇トレンド)",
+  "trend_analysis": "トレンドと移動平均線・価格構造に関する詳細な考察(2-3文)",
+  "momentum_analysis": "RSI・MACD・出来高・ボラティリティに関する詳細な考察(2-3文)",
+  "strategy_proposal": "短期・中長期の観点を含めた具体的な買い/売り/様子見アクションとリスク管理の提案(2-3文)"
+}`;
+
+      let lastErr = null;
+      for (const model of models) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(state.geminiKey)}`;
+        try {
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.35
+              }
+            })
+          });
+          if (!resp.ok) {
+            let errMsg = `HTTP ${resp.status}`;
+            try {
+              const errJson = await resp.json();
+              errMsg = errJson?.error?.message || errMsg;
+            } catch (_) {
+              const errText = await resp.text();
+              if (errText) errMsg = `${errMsg}: ${errText.slice(0, 160)}`;
+            }
+            lastErr = new Error(`[${model}] ${errMsg}`);
+            // Retry next model on model-availability / rate-limit errors (unless key itself is invalid)
+            if ([404, 429, 503].includes(resp.status) || (resp.status === 400 && !/API key not valid/i.test(errMsg))) continue;
+            throw lastErr;
+          }
+          const data = await resp.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawText) {
+            lastErr = new Error(`[${model}] Geminiからの応答が空です`);
+            continue;
+          }
+          const parsed = parseGeminiJson(rawText);
+          parsed._model = model;
+          return parsed;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error('Gemini APIへの接続に失敗しました');
+    }
+
+    async function callChatGptStockAnalysis(stock, tfLabel, metrics, recentBars) {
+      const models = ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4o'];
+      const recentSummary = recentBars.slice(-15).map(b =>
+        `${b.datetime}: O=${b.open.toFixed(2)}, H=${b.high.toFixed(2)}, L=${b.low.toFixed(2)}, C=${b.close.toFixed(2)}, V=${b.volume}`
+      ).join('\n');
+
+      const prompt = `あなたは経験豊富な機関投資家向け株式アナリストです。以下の実データに基づき、投資家向けに分かりやすく深い銘柄分析と売買提案を日本語で作成してください。
+
+【銘柄情報】
+- 銘柄: ${stock.name} (${stock.symbol})
+- 市場: ${stock.market} (${stock.mic}) / セクター: ${stock.sector || '株式'} / 通貨: ${stock.currency}
+- 分析時間足: ${tfLabel}
+
+【算出済みテクニカル指標】
+- 現在値: ${metrics.last}
+- SMA20: ${metrics.curSma20.toFixed(2)} / SMA50: ${metrics.curSma50.toFixed(2)}
+- RSI(14): ${metrics.curRsi.toFixed(1)}
+- MACD: ${metrics.curMacd.toFixed(3)} / Signal: ${metrics.curSig.toFixed(3)}
+- 直近サポート: ${metrics.support.toFixed(2)} / 直近レジスタンス: ${metrics.resistance.toFixed(2)}
+- 期間ボラティリティ(標準偏差): ${metrics.volPct.toFixed(2)}% / 出来高比(20期間平均比): ${metrics.volRatio.toFixed(2)}x
+
+【直近15本の価格推移】
+${recentSummary}
+
+以下のJSON形式で厳密に出力してください:
+{
+  "verdict_ja": "強い買い (STRONG BUY) | 買い (BUY) | 中立・様子見 (HOLD) | 売り (SELL) | 強い売り (STRONG SELL) のいずれか1つ",
+  "score": 0から100の整数(100が最も強気),
+  "target_price": 数値(目標価格目安),
+  "stop_loss": 数値(損切り目安),
+  "trend_label": "短いトレンド評価(例: 強い上昇トレンド)",
+  "trend_analysis": "トレンドと移動平均線・価格構造に関する詳細な考察(2-3文)",
+  "momentum_analysis": "RSI・MACD・出来高・ボラティリティに関する詳細な考察(2-3文)",
+  "strategy_proposal": "短期・中長期の観点を含めた具体的な買い/売り/様子見アクションとリスク管理の提案(2-3文)"
+}`;
+
+      let lastErr = null;
+      for (const model of models) {
+        try {
+          const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${state.openaiKey}`
+            },
+            body: JSON.stringify({
+              model,
+              response_format: { type: 'json_object' },
+              messages: [
+                { role: 'system', content: 'You are an expert institutional equity analyst. Respond strictly with valid JSON.' },
+                { role: 'user', content: prompt }
+              ],
+              temperature: 0.35
+            })
+          });
+          if (!resp.ok) {
+            let errMsg = `HTTP ${resp.status}`;
+            try {
+              const errJson = await resp.json();
+              errMsg = errJson?.error?.message || errMsg;
+            } catch (_) {}
+            lastErr = new Error(`[${model}] ${errMsg}`);
+            if ([404, 429, 503].includes(resp.status)) continue;
+            throw lastErr;
+          }
+          const data = await resp.json();
+          const rawText = data?.choices?.[0]?.message?.content;
+          if (!rawText) {
+            lastErr = new Error(`[${model}] OpenAIからの応答が空です`);
+            continue;
+          }
+          const parsed = parseGeminiJson(rawText);
+          parsed._model = model;
+          return parsed;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error('OpenAI APIへの接続に失敗しました');
+    }
+
+    async function runAiAnalysis(forceAi = false) {
+      const bars = state.activeBars;
+      const stock = getActiveStock();
+      if (!bars || bars.length < 15) return;
+
+      const closes = bars.map(b => b.close);
+      const n = closes.length;
+      const last = closes[n - 1];
+      const sma20 = calcSMA(closes, 20);
+      const sma50 = calcSMA(closes, 50);
+      const rsiArr = calcRSI(closes, 14);
+      const macd = calcMACD(closes);
+      const bb = calcBollinger(closes, 20, 2);
+
+      const curSma20 = sma20[n - 1] ?? last;
+      const curSma50 = sma50[n - 1] ?? curSma20;
+      const curRsi = rsiArr[n - 1] ?? 50;
+      const curMacd = macd.macdLine[n - 1] ?? 0;
+      const curSig = macd.signalLine[n - 1] ?? 0;
+      const prevMacd = macd.macdLine[n - 2] ?? curMacd;
+      const prevSig = macd.signalLine[n - 2] ?? curSig;
+
+      const lookback = bars.slice(-Math.min(30, n));
+      const support = Math.min(...lookback.map(b => b.low));
+      const resistance = Math.max(...lookback.map(b => b.high));
+
+      const returns = [];
+      for (let i = 1; i < closes.length; i++) {
+        returns.push((closes[i] - closes[i - 1]) / closes[i - 1]);
+      }
+      const meanRet = returns.reduce((a, b) => a + b, 0) / (returns.length || 1);
+      const stdRet = Math.sqrt(returns.reduce((a, r) => a + Math.pow(r - meanRet, 2), 0) / (returns.length || 1));
+      const volPct = stdRet * 100;
+
+      const avgVol20 = bars.slice(-20).reduce((s, b) => s + (b.volume || 0), 0) / Math.min(20, n);
+      const volRatio = avgVol20 > 0 ? (bars[n - 1].volume / avgVol20) : 1;
+
+      let score = 50;
+      if (last > curSma20) score += 10; else score -= 10;
+      if (curSma20 > curSma50) score += 10; else score -= 10;
+
+      if (curRsi < 30) score += 14;
+      else if (curRsi < 45) score += 6;
+      else if (curRsi > 75) score -= 14;
+      else if (curRsi > 65) score -= 5;
+      else score += 4;
+
+      if (curMacd > curSig) score += 10; else score -= 10;
+      const goldenCross = prevMacd <= prevSig && curMacd > curSig;
+      const deadCross = prevMacd >= prevSig && curMacd < curSig;
+      if (goldenCross) score += 8;
+      if (deadCross) score -= 8;
+
+      const bbU = bb.upper[n - 1];
+      const bbL = bb.lower[n - 1];
+      if (bbL && last <= bbL * 1.005) score += 6;
+      if (bbU && last >= bbU * 0.995) score -= 6;
+
+      if (volRatio > 1.25 && last > bars[n - 1].open) score += 5;
+      if (volRatio > 1.25 && last < bars[n - 1].open) score -= 5;
+
+      score = Math.max(5, Math.min(95, Math.round(score)));
+
+      let verdict = '中立・様子見 (HOLD)';
+      let verdictColor = 'text-amber-300';
+      let barColor = 'bg-amber-400';
+      if (score >= 75) {
+        verdict = '強い買い (STRONG BUY)';
+        verdictColor = 'text-emerald-400';
+        barColor = 'bg-emerald-500';
+      } else if (score >= 60) {
+        verdict = '買い (BUY)';
+        verdictColor = 'text-emerald-300';
+        barColor = 'bg-emerald-400';
+      } else if (score <= 28) {
+        verdict = '強い売り (STRONG SELL)';
+        verdictColor = 'text-rose-400';
+        barColor = 'bg-rose-500';
+      } else if (score <= 42) {
+        verdict = '売り (SELL)';
+        verdictColor = 'text-rose-300';
+        barColor = 'bg-rose-400';
+      }
+
+      const upsideTarget = score >= 50 ? Math.max(resistance, last * (1 + Math.max(0.03, stdRet * 4))) : last * 1.02;
+      const stopLoss = score >= 50 ? Math.min(support * 0.99, last * (1 - Math.max(0.02, stdRet * 2.5))) : resistance * 1.01;
+
+      document.getElementById('aiTimeframeTag').textContent = `時間足: ${TIMEFRAME_CONFIG[state.timeframe].label}`;
+      const sigEl = document.getElementById('aiSignalLabel');
+      sigEl.textContent = verdict;
+      sigEl.className = `text-2xl font-bold tracking-tight ${verdictColor}`;
+      document.getElementById('aiScoreText').textContent = `${score} / 100`;
+      const barEl = document.getElementById('aiScoreBar');
+      barEl.style.width = `${score}%`;
+      barEl.className = `h-full rounded-full transition-all duration-500 ${barColor}`;
+
+      document.getElementById('indTrend').textContent = last > curSma20 && curSma20 >= curSma50 ? '上昇トレンド' : last < curSma20 && curSma20 < curSma50 ? '下降トレンド' : 'レンジ・転換局面';
+      document.getElementById('indTrendSub').textContent = `SMA20: ${formatPrice(curSma20, stock.currency)}`;
+
+      document.getElementById('indRsi').textContent = curRsi >= 70 ? '買われ過ぎ警戒' : curRsi <= 30 ? '売られ過ぎ反発圏' : '適正水準';
+      document.getElementById('indRsiSub').textContent = `RSI(14): ${curRsi.toFixed(1)}`;
+
+      document.getElementById('indMacd').textContent = goldenCross ? 'ゴールデンクロス' : deadCross ? 'デッドクロス' : curMacd >= curSig ? '強気モメンタム' : '弱気モメンタム';
+      document.getElementById('indMacdSub').textContent = `MACD: ${curMacd.toFixed(2)}`;
+
+      document.getElementById('indSR').textContent = `${formatPrice(support, stock.currency)} / ${formatPrice(resistance, stock.currency)}`;
+      document.getElementById('indTargets').textContent = `${formatPrice(upsideTarget, stock.currency)} / ${formatPrice(stopLoss, stock.currency)}`;
+      document.getElementById('indVol').textContent = `変動率 ${volPct.toFixed(2)}%`;
+      document.getElementById('indVolSub').textContent = `出来高比 ${volRatio.toFixed(2)}x (20期間平均)`;
+
+      const trendMsg = last > curSma20
+        ? `現在値 (${formatPrice(last, stock.currency)}) は20期間移動平均線 (${formatPrice(curSma20, stock.currency)}) を上回って推移しており、${curSma20 > curSma50 ? '中期線(SMA50)も上向きの順行配列で強い上昇基調' : '短期的な反発基調'}にあります。`
+        : `現在値 (${formatPrice(last, stock.currency)}) は20期間移動平均線 (${formatPrice(curSma20, stock.currency)}) を下回っており、上値の重い展開が続いています。`;
+
+      const oscMsg = `RSI(14) は <strong>${curRsi.toFixed(1)}</strong> で${curRsi >= 70 ? '過熱圏に達しているため利益確定売りに注意が必要です。' : curRsi <= 30 ? '売られ過ぎ水準にあり自律反発が期待しやすい位置です。' : '過熱感はなく余力を残しています。'} MACDはシグナル線に対して${curMacd >= curSig ? '上抜け（強気）' : '下回り（弱気）'}の状態です。`;
+
+      const actionMsg = score >= 60
+        ? `<strong>提案アクション（買い目線）:</strong> サポートライン (${formatPrice(support, stock.currency)}) 付近での押し目買い、またはレジスタンス (${formatPrice(resistance, stock.currency)}) ブレイクでの順張りエントリーが有効です。目標目安は ${formatPrice(upsideTarget, stock.currency)}、リスク管理の損切り目安は ${formatPrice(stopLoss, stock.currency)} に設定する戦略が推奨されます。`
+        : score <= 42
+        ? `<strong>提案アクション（売り・警戒目線）:</strong> 下降モメンタムが優勢のため新規の買いは控え、保有ポジションの利益確定または損切りライン (${formatPrice(stopLoss, stock.currency)}) の徹底を推奨します。再エントリーはSMA20の明確な上抜けを確認してから検討してください。`
+        : `<strong>提案アクション（中立・様子見）:</strong> 強弱材料が拮抗しており方向感に欠けるため、サポート (${formatPrice(support, stock.currency)}) とレジスタンス (${formatPrice(resistance, stock.currency)}) のどちらに抜けるかを見極めてからの追随が安全です。`;
+
+      document.getElementById('aiNarrativeBody').innerHTML = `
+        <p><strong>1. トレンド評価:</strong> ${trendMsg}</p>
+        <p><strong>2. モメンタム・過熱感:</strong> ${oscMsg}</p>
+        <p><strong>3. AI売買戦略:</strong> ${actionMsg}</p>
+      `;
+
+      const errBanner = document.getElementById('geminiErrorBanner');
+      const errDetail = document.getElementById('geminiErrorDetail');
+      const errTitle = document.getElementById('aiErrorTitle');
+      if (errBanner) errBanner.classList.add('hidden');
+
+      const useOpenAi = state.aiProvider === 'openai';
+      const activeKey = useOpenAi ? state.openaiKey : state.geminiKey;
+      const aiLabel = useOpenAi ? 'ChatGPT' : 'Gemini';
+
+      if (!activeKey) {
+        updateAiEngineBadge(`テクニカル指標エンジン (${aiLabel}未設定)`, false);
+        return;
+      }
+
+      const aiCacheKey = `${state.aiProvider}:${stockKey(stock)}:${state.timeframe}:${bars[n - 1].datetime}:${last.toFixed(2)}`;
+      const cachedAi = state.aiCache[aiCacheKey];
+      if (cachedAi && !forceAi) {
+        applyGeminiResult(cachedAi, stock);
+        return;
+      }
+
+      const btn = document.getElementById('runAiAnalysisBtn');
+      const origBtnHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>${aiLabel} AIが考察中...</span>`;
+      updateAiEngineBadge(`${aiLabel} AI 解析中...`, true);
+
+      try {
+        const metrics = { last, curSma20, curSma50, curRsi, curMacd, curSig, support, resistance, volPct, volRatio };
+        const tfLabel = TIMEFRAME_CONFIG[state.timeframe].label;
+        const gRes = useOpenAi
+          ? await callChatGptStockAnalysis(stock, tfLabel, metrics, bars)
+          : await callGeminiStockAnalysis(stock, tfLabel, metrics, bars);
+        state.aiCache[aiCacheKey] = gRes;
+        applyGeminiResult(gRes, stock);
+        if (forceAi) showToast(`${aiLabel} AIによる詳細分析が完了しました`, 'success');
+      } catch (err) {
+        updateAiEngineBadge(`テクニカル指標エンジン (${aiLabel}エラー)`, false);
+        if (errBanner && errDetail) {
+          if (errTitle) errTitle.textContent = `${aiLabel} API エラー詳細`;
+          errDetail.textContent = `${err.message} — APIキーの有効性・利用上限(Quota)をご確認ください。`;
+          errBanner.classList.remove('hidden');
+        }
+        showToast(`${aiLabel} APIエラー: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origBtnHtml;
+      }
+    }
+
+    function applyGeminiResult(gRes, stock) {
+      const errBanner = document.getElementById('geminiErrorBanner');
+      if (errBanner) errBanner.classList.add('hidden');
+      updateAiEngineBadge(`${gRes._model || 'Gemini'} AI考察`, true);
+      const gScore = Math.max(0, Math.min(100, Math.round(Number(gRes.score) || 50)));
+      let vColor = 'text-amber-300';
+      let bColor = 'bg-amber-400';
+      if (gScore >= 75) { vColor = 'text-emerald-400'; bColor = 'bg-emerald-500'; }
+      else if (gScore >= 60) { vColor = 'text-emerald-300'; bColor = 'bg-emerald-400'; }
+      else if (gScore <= 28) { vColor = 'text-rose-400'; bColor = 'bg-rose-500'; }
+      else if (gScore <= 42) { vColor = 'text-rose-300'; bColor = 'bg-rose-400'; }
+
+      const sigEl = document.getElementById('aiSignalLabel');
+      sigEl.textContent = gRes.verdict_ja || '中立・様子見 (HOLD)';
+      sigEl.className = `text-2xl font-bold tracking-tight ${vColor}`;
+      document.getElementById('aiScoreText').textContent = `${gScore} / 100`;
+      const barEl = document.getElementById('aiScoreBar');
+      barEl.style.width = `${gScore}%`;
+      barEl.className = `h-full rounded-full transition-all duration-500 ${bColor}`;
+
+      if (gRes.trend_label) {
+        document.getElementById('indTrend').textContent = gRes.trend_label;
+      }
+      if (gRes.target_price != null && gRes.stop_loss != null) {
+        document.getElementById('indTargets').textContent = `${formatPrice(Number(gRes.target_price), stock.currency)} / ${formatPrice(Number(gRes.stop_loss), stock.currency)}`;
+      }
+
+      const tag = state.aiProvider === 'openai' ? 'ChatGPT' : 'Gemini';
+      document.getElementById('aiNarrativeBody').innerHTML = `
+        <p><strong>1. トレンド考察 (${tag}):</strong> ${gRes.trend_analysis || ''}</p>
+        <p><strong>2. モメンタム・リスク (${tag}):</strong> ${gRes.momentum_analysis || ''}</p>
+        <p><strong>3. AI売買戦略提案 (${tag}):</strong> ${gRes.strategy_proposal || ''}</p>
+      `;
+    }
+
+    function setupEventListeners() {
+      document.querySelectorAll('.market-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.marketFilter = btn.dataset.market;
+          document.querySelectorAll('.market-tab').forEach(b => {
+            b.className = b === btn
+              ? 'market-tab px-2 py-1 rounded text-xs font-medium bg-blue-600 text-white transition'
+              : 'market-tab px-2 py-1 rounded text-xs font-medium text-slate-400 hover:text-white transition';
+          });
+          renderWatchlist();
+        });
+      });
+
+      document.querySelectorAll('.timeframe-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.timeframe = btn.dataset.tf;
+          document.querySelectorAll('.timeframe-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.hoverIndex = -1;
+          loadActiveStockData(false);
+        });
+      });
+
+      document.getElementById('btnCandlestick').addEventListener('click', () => {
+        state.chartType = 'candlestick';
+        document.getElementById('btnCandlestick').classList.add('active');
+        document.getElementById('btnLineChart').classList.remove('active');
+        drawAllCharts();
+      });
+      document.getElementById('btnLineChart').addEventListener('click', () => {
+        state.chartType = 'line';
+        document.getElementById('btnLineChart').classList.add('active');
+        document.getElementById('btnCandlestick').classList.remove('active');
+        drawAllCharts();
+      });
+
+      document.getElementById('toggleSMA').addEventListener('change', e => {
+        state.showSMA = e.target.checked;
+        drawAllCharts();
+      });
+      document.getElementById('toggleBB').addEventListener('change', e => {
+        state.showBB = e.target.checked;
+        drawAllCharts();
+      });
+
+      const mainCanvas = document.getElementById('mainChartCanvas');
+      function updateCrosshairFromClientX(clientX) {
+        if (!state.activeBars.length) return;
+        const rect = mainCanvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const plotW = rect.width - 12 - 68;
+        const idx = Math.floor(((x - 12) / plotW) * state.activeBars.length);
+        if (idx >= 0 && idx < state.activeBars.length && idx !== state.hoverIndex) {
+          state.hoverIndex = idx;
+          drawAllCharts();
+        }
+      }
+      mainCanvas.addEventListener('mousemove', e => updateCrosshairFromClientX(e.clientX));
+      mainCanvas.addEventListener('mouseleave', () => {
+        state.hoverIndex = -1;
+        drawAllCharts();
+      });
+      mainCanvas.addEventListener('touchstart', e => {
+        if (e.touches && e.touches[0]) updateCrosshairFromClientX(e.touches[0].clientX);
+      }, { passive: true });
+      mainCanvas.addEventListener('touchmove', e => {
+        if (e.touches && e.touches[0]) updateCrosshairFromClientX(e.touches[0].clientX);
+      }, { passive: true });
+      mainCanvas.addEventListener('touchend', () => {
+        state.hoverIndex = -1;
+        drawAllCharts();
+      });
+
+      document.getElementById('resetWatchlistBtn').addEventListener('click', () => {
+        state.stocks = JSON.parse(JSON.stringify(PRESET_STOCKS));
+        saveStoredWatchlist(state.stocks);
+        state.selectedKey = stockKey(state.stocks[0]);
+        loadActiveStockData(false);
+        showToast('ウォッチリストを初期銘柄に戻しました', 'info');
+      });
+
+      async function fetchRemoteMatches(q) {
+        if (state.provider === 'moomoo') {
+        if (state.moomooToken) {
+          badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange-500/15 text-orange-300 border border-orange-500/30';
+          badge.querySelector('.live-dot').className = 'w-1.5 h-1.5 rounded-full bg-orange-400 live-dot';
+          text.textContent = 'Moomoo証券 OpenAPI 接続中';
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+          badge.querySelector('.live-dot').className = 'w-1.5 h-1.5 rounded-full bg-amber-400 live-dot';
+          text.textContent = 'Moomoo証券 Token未設定';
+        }
+      } else if (state.provider === 'yahoo') {
+          return await searchYahooSymbols(q);
+        } else if (state.apiKey) {
+          const td = await searchTwelveDataSymbols(q);
+          return td.map(r => {
+            const market = r.mic_code === 'XTKS' || r.mic_code === 'XJPX' ? 'TSE' : r.mic_code === 'XNYS' ? 'NYSE' : 'NASDAQ';
+            return {
+              symbol: r.symbol,
+              name: r.instrument_name,
+              enName: r.instrument_name,
+              market,
+              mic: r.mic_code,
+              currency: r.currency || (market === 'TSE' ? 'JPY' : 'USD'),
+              sector: r.instrument_type || '株式'
+            };
+          });
+        }
+        return [];
+      }
+
+      function renderDropdownResults(targetDropdown, targetInput, localMatches, remoteMatches) {
+        const seen = new Set(localMatches.map(s => stockKey(s)));
+        const uniqueRemote = remoteMatches.filter(r => !seen.has(stockKey(r)));
+        targetDropdown.innerHTML = '';
+
+        if (localMatches.length === 0 && uniqueRemote.length === 0) {
+          targetDropdown.innerHTML = `
+            <div class="p-3 text-xs text-slate-400">
+              一致する銘柄が見つかりません。市場を選んでそのまま追加するか、別の名称をお試しください。
+            </div>`;
+        } else {
+          localMatches.forEach(s => {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'w-full text-left px-3 py-2 hover:bg-slate-800 flex items-center justify-between text-xs';
+            const inList = state.stocks.some(x => stockKey(x) === stockKey(s));
+            item.innerHTML = `<div class="min-w-0 truncate"><span class="font-mono font-bold text-white">${s.symbol}</span> <span class="text-slate-200 ml-1.5">${s.name}</span></div><div class="flex items-center gap-1.5 shrink-0 ml-2"><span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">${s.market === 'TSE' ? '東証' : s.market}</span>${inList ? '' : '<span class="text-[10px] text-emerald-400">+追加</span>'}</div>`;
+            item.addEventListener('click', () => {
+              addOrSelectStock({ ...s });
+              targetDropdown.classList.add('hidden');
+              targetInput.value = '';
+              showToast(`${s.name} (${s.symbol}) を選択しました`, 'success');
+            });
+            targetDropdown.appendChild(item);
+          });
+          uniqueRemote.forEach(r => {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'w-full text-left px-3 py-2 hover:bg-slate-800 flex items-center justify-between text-xs';
+            item.innerHTML = `<div class="min-w-0 truncate"><span class="font-mono font-bold text-cyan-300">${r.symbol}</span> <span class="text-slate-200 ml-1.5">${r.name}</span></div><div class="flex items-center gap-1.5 shrink-0 ml-2"><span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-900/60 text-blue-300">${r.market === 'TSE' ? '東証' : r.market}</span><span class="text-[10px] text-emerald-400">+追加</span></div>`;
+            item.addEventListener('click', () => {
+              addOrSelectStock(r);
+              targetDropdown.classList.add('hidden');
+              targetInput.value = '';
+              showToast(`${r.name} (${r.symbol}) を追加しました`, 'success');
+            });
+            targetDropdown.appendChild(item);
+          });
+        }
+        targetDropdown.classList.remove('hidden');
+      }
+
+      // Sidebar Custom Add Input + Live Dropdown
+      const customInput = document.getElementById('customSymbolInput');
+      const customDropdown = document.getElementById('customDropdown');
+      let customDebounce = null;
+
+      async function handleCustomDropdown(fetchRemote = false) {
+        const q = customInput.value.trim();
+        if (!q) { customDropdown.classList.add('hidden'); return; }
+        const localMatches = matchLocalStocks(q);
+        const remoteMatches = fetchRemote ? await fetchRemoteMatches(q) : [];
+        renderDropdownResults(customDropdown, customInput, localMatches, remoteMatches);
+      }
+
+      customInput.addEventListener('input', () => {
+        clearTimeout(customDebounce);
+        handleCustomDropdown(false);
+        customDebounce = setTimeout(() => handleCustomDropdown(true), 400);
+      });
+
+      document.getElementById('customAddForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const raw = customInput.value.trim();
+        const market = document.getElementById('customMarketSelect').value;
+        if (!raw) return;
+
+        const qLow = raw.toLowerCase();
+        // Exact symbol match in directory (prefer selected market, else any)
+        const exactMatch = STOCK_DIRECTORY.find(s => s.symbol.toLowerCase() === qLow && s.market === market)
+          || STOCK_DIRECTORY.find(s => s.symbol.toLowerCase() === qLow);
+        if (exactMatch) {
+          addOrSelectStock({ ...exactMatch });
+          customInput.value = '';
+          customDropdown.classList.add('hidden');
+          showToast(`${exactMatch.name} (${exactMatch.symbol}) を追加しました`, 'success');
+          return;
+        }
+
+        // If user entered a company name (non-ASCII or multiple matches), show dropdown so they can pick!
+        const nameMatches = matchLocalStocks(raw);
+        const remoteHits = await fetchRemoteMatches(raw);
+        if (/[^A-Za-z0-9.]/.test(raw)) {
+          if (nameMatches.length === 1 && remoteHits.length === 0) {
+            addOrSelectStock({ ...nameMatches[0] });
+            customInput.value = '';
+            customDropdown.classList.add('hidden');
+            showToast(`${nameMatches[0].name} (${nameMatches[0].symbol}) を追加しました`, 'success');
+            return;
+          }
+          if (nameMatches.length > 0 || remoteHits.length > 0) {
+            renderDropdownResults(customDropdown, customInput, nameMatches, remoteHits);
+            return;
+          }
+        }
+
+        // Direct ticker code not in local directory: check remote exact match for real company name
+        const sym = raw.toUpperCase();
+        const remoteExact = remoteHits.find(r => r.symbol.toUpperCase() === sym && r.market === market)
+          || remoteHits.find(r => r.symbol.toUpperCase() === sym);
+        if (remoteExact) {
+          addOrSelectStock(remoteExact);
+          customInput.value = '';
+          customDropdown.classList.add('hidden');
+          showToast(`${remoteExact.name} (${remoteExact.symbol}) を追加しました`, 'success');
+          return;
+        }
+
+        const mic = market === 'TSE' ? 'XTKS' : market === 'NASDAQ' ? 'XNGS' : 'XNYS';
+        const currency = market === 'TSE' ? 'JPY' : 'USD';
+        addOrSelectStock({
+          symbol: sym,
+          name: sym,
+          enName: sym,
+          market,
+          mic,
+          currency,
+          sector: 'カスタム銘柄'
+        });
+        customInput.value = '';
+        customDropdown.classList.add('hidden');
+        showToast(`${sym} (${market}) を追加しました`, 'success');
+      });
+
+      // Top Header Search Input + Live Dropdown
+      const searchInput = document.getElementById('searchInput');
+      const dropdown = document.getElementById('searchDropdown');
+      let searchDebounce = null;
+
+      async function handleSearch(fetchRemote = true) {
+        const q = searchInput.value.trim();
+        if (!q) { dropdown.classList.add('hidden'); return; }
+        const localMatches = matchLocalStocks(q);
+        const remoteMatches = fetchRemote ? await fetchRemoteMatches(q) : [];
+        renderDropdownResults(dropdown, searchInput, localMatches, remoteMatches);
+      }
+
+      document.getElementById('searchBtn').addEventListener('click', () => handleSearch(true));
+      searchInput.addEventListener('input', () => {
+        clearTimeout(searchDebounce);
+        handleSearch(false);
+        searchDebounce = setTimeout(() => handleSearch(true), 400);
+      });
+      searchInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); handleSearch(true); }
+      });
+      document.addEventListener('click', e => {
+        if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
+          dropdown.classList.add('hidden');
+        }
+        if (!customInput.contains(e.target) && !customDropdown.contains(e.target)) {
+          customDropdown.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('providerSelect').addEventListener('change', e => {
+        state.provider = e.target.value;
+        saveStoredProvider(state.provider);
+        state.hoverIndex = -1;
+        updateConnectionBadge();
+        loadActiveStockData(true);
+        const pLabel = state.provider === 'yahoo' ? 'Yahoo Finance' : state.provider === 'moomoo' ? 'Moomoo証券' : 'Twelve Data';
+        showToast(`取得先を ${pLabel} に切り替えました`, 'info');
+      });
+
+      document.getElementById('moomooTurboBtn').addEventListener('click', () => {
+        state.pollIntervalMs = 1000;
+        document.getElementById('pollIntervalSelect').value = '1000';
+        resetPolling();
+        tickRealtimeUpdate();
+        showToast('Moomoo 1秒毎の瞬時リアルタイム更新を開始しました', 'success');
+      });
+
+      document.getElementById('liveToggleBtn').addEventListener('click', () => {
+        const sel = document.getElementById('pollIntervalSelect');
+        if (state.pollIntervalMs > 0) {
+          state.pollIntervalMs = 0;
+          sel.value = '0';
+          showToast('リアルタイム自動更新を停止しました', 'info');
+        } else {
+          state.pollIntervalMs = 10000;
+          sel.value = '10000';
+          tickRealtimeUpdate();
+          showToast('リアルタイム自動更新（10秒毎）を開始しました', 'success');
+        }
+        resetPolling();
+      });
+
+      document.getElementById('pollIntervalSelect').addEventListener('change', e => {
+        state.pollIntervalMs = parseInt(e.target.value, 10);
+        resetPolling();
+        if (state.pollIntervalMs > 0) tickRealtimeUpdate();
+      });
+      document.getElementById('manualRefreshBtn').addEventListener('click', () => {
+        loadActiveStockData(true);
+        showToast('最新データを取得しました', 'info');
+      });
+      document.getElementById('aiEngineSelect').addEventListener('change', e => {
+        state.aiProvider = e.target.value;
+        saveStoredAiProvider(state.aiProvider);
+        runAiAnalysis(true);
+      });
+
+      document.getElementById('runAiAnalysisBtn').addEventListener('click', () => {
+        runAiAnalysis(true);
+      });
+
+      const apiModal = document.getElementById('apiModal');
+      document.getElementById('openApiModalBtn').addEventListener('click', () => {
+        document.getElementById('apiKeyInput').value = state.apiKey;
+        document.getElementById('moomooTokenInput').value = state.moomooToken;
+        document.getElementById('geminiKeyInput').value = state.geminiKey;
+        document.getElementById('openaiKeyInput').value = state.openaiKey;
+        document.getElementById('yfProxyInput').value = state.yfProxyUrl;
+        apiModal.classList.remove('hidden');
+      });
+      const closeModal = () => apiModal.classList.add('hidden');
+      document.getElementById('closeApiModalBtn').addEventListener('click', closeModal);
+      document.getElementById('cancelApiModalBtn').addEventListener('click', closeModal);
+      document.getElementById('autoDetectProxyBtn').addEventListener('click', () => {
+        autoDetectWorkingProxy();
+      });
+
+      document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
+        const key = document.getElementById('apiKeyInput').value.trim();
+        const mmToken = document.getElementById('moomooTokenInput').value.trim();
+        const gKey = document.getElementById('geminiKeyInput').value.trim();
+        const oKey = document.getElementById('openaiKeyInput').value.trim();
+        const proxy = document.getElementById('yfProxyInput').value.trim();
+        state.apiKey = key;
+        state.moomooToken = mmToken;
+        state.geminiKey = gKey;
+        state.openaiKey = oKey;
+        state.yfProxyUrl = proxy;
+        saveStoredApiKey(key);
+        saveStoredMoomooToken(mmToken);
+        saveStoredGeminiKey(gKey);
+        saveStoredOpenaiKey(oKey);
+        saveStoredYfProxy(proxy);
+        state.seriesCache = {};
+        state.aiCache = {};
+        updateConnectionBadge();
+        closeModal();
+        loadActiveStockData(true);
+        showToast('接続設定を保存しました', 'success');
+      });
+      document.getElementById('emptyOpenApiBtn').addEventListener('click', () => {
+        document.getElementById('apiKeyInput').value = state.apiKey;
+        document.getElementById('moomooTokenInput').value = state.moomooToken;
+        document.getElementById('geminiKeyInput').value = state.geminiKey;
+        document.getElementById('openaiKeyInput').value = state.openaiKey;
+        document.getElementById('yfProxyInput').value = state.yfProxyUrl;
+        apiModal.classList.remove('hidden');
+      });
+
+      window.addEventListener('resize', () => drawAllCharts());
+    }
+
+    function updateConnectionBadge() {
+      const badge = document.getElementById('connectionBadge');
+      const text = document.getElementById('connectionText');
+      if (state.provider === 'yahoo') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-purple-500/15 text-purple-300 border border-purple-500/30';
+        badge.querySelector('.live-dot').className = 'w-1.5 h-1.5 rounded-full bg-purple-400 live-dot';
+        text.textContent = state.activeYfProxy ? 'Yahoo Finance (プロキシ自動接続)' : 'Yahoo Finance モード';
+      } else if (state.apiKey) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        badge.querySelector('.live-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot';
+        text.textContent = 'Twelve Data API 接続中';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        badge.querySelector('.live-dot').className = 'w-1.5 h-1.5 rounded-full bg-amber-400 live-dot';
+        text.textContent = 'Twelve Data APIキー未設定';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      const savedList = loadStoredWatchlist();
+      if (savedList) {
+        state.stocks = savedList;
+        state.selectedKey = stockKey(state.stocks[0]);
+      }
+      state.provider = loadStoredProvider();
+      state.apiKey = loadStoredApiKey();
+      state.moomooToken = loadStoredMoomooToken();
+      state.aiProvider = loadStoredAiProvider();
+      state.geminiKey = loadStoredGeminiKey();
+      state.openaiKey = loadStoredOpenaiKey();
+      state.yfProxyUrl = loadStoredYfProxy();
+      document.getElementById('providerSelect').value = state.provider;
+      document.getElementById('aiEngineSelect').value = state.aiProvider;
+      updateConnectionBadge();
+      updateMarketStatuses();
+      setInterval(updateMarketStatuses, 60000);
+      setupEventListeners();
+      loadActiveStockData(false);
+      resetPolling();
+    });
+  </script>
+</body>
+</html>
