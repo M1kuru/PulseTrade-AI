@@ -544,16 +544,47 @@
           ※ Twelve Data 無料プランは毎分8リクエスト・1日800リクエストまで対応（10分足は5分足を自動合成）。
         </p>
       </div>
-      <div class="space-y-1.5 pt-2 border-t border-terminal-border">
-        <label for="moomooTokenInput" class="block text-xs font-medium text-slate-300">Moomoo証券 OpenAPI Access Token（Bearer）</label>
-        <input
-          id="moomooTokenInput"
-          type="password"
-          placeholder="Moomoo OpenAPI の OAuth Access Token..."
-          class="w-full bg-terminal-bg border border-terminal-border focus:border-orange-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
-        />
+      <div class="space-y-2 pt-2 border-t border-terminal-border">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-orange-300">Moomoo証券 アカウント認証（OAuth 2.1 + PKCE）</span>
+          <span id="moomooOAuthStatus" class="text-[11px] font-mono text-slate-400">未接続</span>
+        </div>
+        <div class="space-y-1">
+          <label for="moomooClientIdInput" class="block text-[11px] text-slate-400">OAuth Client ID（<code class="text-slate-300">oauth2/register</code> で発行）</label>
+          <div class="flex gap-2">
+            <input
+              id="moomooClientIdInput"
+              type="text"
+              placeholder="例: 4a8bcd69-e915-4778-9583-..."
+              class="flex-1 min-w-0 bg-terminal-bg border border-terminal-border focus:border-orange-500 rounded-lg px-3 py-1.5 text-xs text-white font-mono outline-none"
+            />
+            <button
+              id="moomooOAuthLoginBtn"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-orange-600 hover:bg-orange-500 text-white transition shrink-0"
+            >
+              moomooでログイン
+            </button>
+            <button
+              id="moomooOAuthLogoutBtn"
+              type="button"
+              class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition shrink-0"
+            >
+              解除
+            </button>
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label for="moomooTokenInput" class="block text-[11px] text-slate-400">Moomoo証券 OpenAPI Access Token（Bearer・自動取得または手動入力）</label>
+          <input
+            id="moomooTokenInput"
+            type="password"
+            placeholder="OAuthログインで自動設定されます（手動貼り付けも可）"
+            class="w-full bg-terminal-bg border border-terminal-border focus:border-orange-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
+          />
+        </div>
         <p class="text-[11px] text-slate-400">
-          ※ Moomoo証券選択時に <code class="text-slate-300">webapi.moomoo.com</code> から JP. / US. 銘柄の株価・ローソク足を取得します。
+          ※ ログイン後の戻り先URLは現在のページ（<code id="moomooRedirectPreview" class="text-slate-300"></code>）を自動使用します。トークンは期限前に自動更新されます。
         </p>
       </div>
       <div class="space-y-1.5 pt-2 border-t border-terminal-border">
@@ -701,6 +732,9 @@
       provider: 'yahoo', // 'twelvedata' | 'yahoo'
       apiKey: '',
       moomooToken: '',
+      moomooClientId: '',
+      moomooRefreshToken: '',
+      moomooTokenExpiresAt: 0,
       aiProvider: 'gemini', // 'gemini' | 'openai'
       geminiKey: '',
       openaiKey: '',
@@ -771,6 +805,234 @@
         if (token) localStorage.setItem('moomoo_access_token', token);
         else localStorage.removeItem('moomoo_access_token');
       } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredMoomooClientId() {
+      try { return localStorage.getItem('moomoo_client_id') || ''; } catch (e) { return ''; }
+    }
+
+    function saveStoredMoomooClientId(cid) {
+      try {
+        if (cid) localStorage.setItem('moomoo_client_id', cid);
+        else localStorage.removeItem('moomoo_client_id');
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredMoomooRefreshToken() {
+      try { return localStorage.getItem('moomoo_refresh_token') || ''; } catch (e) { return ''; }
+    }
+
+    function saveStoredMoomooRefreshToken(rt) {
+      try {
+        if (rt) localStorage.setItem('moomoo_refresh_token', rt);
+        else localStorage.removeItem('moomoo_refresh_token');
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredMoomooExpiresAt() {
+      try { return Number(localStorage.getItem('moomoo_token_expires_at') || 0); } catch (e) { return 0; }
+    }
+
+    function saveStoredMoomooExpiresAt(ts) {
+      try {
+        if (ts) localStorage.setItem('moomoo_token_expires_at', String(ts));
+        else localStorage.removeItem('moomoo_token_expires_at');
+      } catch (e) { /* ignore */ }
+    }
+
+    function getMoomooRedirectUri() {
+      return window.location.origin + window.location.pathname;
+    }
+
+    function base64UrlEncodeBytes(buf) {
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function randomPkceString(byteLen = 32) {
+      const arr = new Uint8Array(byteLen);
+      crypto.getRandomValues(arr);
+      return base64UrlEncodeBytes(arr);
+    }
+
+    function updateMoomooOAuthUi() {
+      const statusEl = document.getElementById('moomooOAuthStatus');
+      const logoutBtn = document.getElementById('moomooOAuthLogoutBtn');
+      const previewEl = document.getElementById('moomooRedirectPreview');
+      if (previewEl) previewEl.textContent = getMoomooRedirectUri();
+      if (!statusEl) return;
+      if (state.moomooToken) {
+        if (state.moomooRefreshToken && state.moomooTokenExpiresAt > 0) {
+          const remainMin = Math.max(0, Math.round((state.moomooTokenExpiresAt - Date.now()) / 60000));
+          statusEl.textContent = `OAuth認証済み（自動更新対応・残${remainMin}分）`;
+          statusEl.className = 'text-[11px] font-mono text-emerald-400';
+        } else {
+          statusEl.textContent = 'トークン設定済み';
+          statusEl.className = 'text-[11px] font-mono text-orange-300';
+        }
+        if (logoutBtn) logoutBtn.classList.remove('hidden');
+      } else {
+        statusEl.textContent = '未接続';
+        statusEl.className = 'text-[11px] font-mono text-slate-400';
+        if (logoutBtn) logoutBtn.classList.add('hidden');
+      }
+    }
+
+    async function startMoomooOAuth() {
+      const inputEl = document.getElementById('moomooClientIdInput');
+      const cid = (inputEl ? inputEl.value.trim() : '') || state.moomooClientId;
+      if (!cid) {
+        showToast('先に Moomoo OAuth Client ID を入力してください', 'warn');
+        if (inputEl) inputEl.focus();
+        return;
+      }
+      if (!window.crypto || !window.crypto.subtle) {
+        showToast('HTTPS環境でのみOAuthログインを利用できます', 'warn');
+        return;
+      }
+      state.moomooClientId = cid;
+      saveStoredMoomooClientId(cid);
+
+      const oauthState = randomPkceString(16);
+      const codeVerifier = randomPkceString(32);
+      try {
+        sessionStorage.setItem('moomoo_oauth_state', oauthState);
+        sessionStorage.setItem('moomoo_code_verifier', codeVerifier);
+      } catch (e) { /* ignore */ }
+      try {
+        localStorage.setItem('moomoo_oauth_state_tmp', oauthState);
+        localStorage.setItem('moomoo_code_verifier_tmp', codeVerifier);
+      } catch (e) { /* ignore */ }
+
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier));
+      const codeChallenge = base64UrlEncodeBytes(digest);
+      const params = new URLSearchParams({
+        client_id: cid,
+        code_challenge: codeChallenge,
+        code_challenge_method: 'S256',
+        redirect_uri: getMoomooRedirectUri(),
+        response_type: 'code',
+        state: oauthState
+      });
+      window.location.href = `https://webapi.moomoo.com/oauth2/authorize/confirm?${params.toString()}`;
+    }
+
+    async function handleMoomooOAuthCallback() {
+      const url = new URL(window.location.href);
+      const code = url.searchParams.get('code');
+      const retState = url.searchParams.get('state');
+      const oauthErr = url.searchParams.get('error');
+      if (!code && !oauthErr) return;
+
+      window.history.replaceState({}, document.title, window.location.pathname);
+      if (oauthErr) {
+        showToast(`Moomoo認証がキャンセルまたは失敗しました (${oauthErr})`, 'warn');
+        return;
+      }
+
+      let savedState = '';
+      let codeVerifier = '';
+      try {
+        savedState = sessionStorage.getItem('moomoo_oauth_state') || '';
+        codeVerifier = sessionStorage.getItem('moomoo_code_verifier') || '';
+        sessionStorage.removeItem('moomoo_oauth_state');
+        sessionStorage.removeItem('moomoo_code_verifier');
+      } catch (e) { /* ignore */ }
+      try {
+        if (!savedState) savedState = localStorage.getItem('moomoo_oauth_state_tmp') || '';
+        if (!codeVerifier) codeVerifier = localStorage.getItem('moomoo_code_verifier_tmp') || '';
+        localStorage.removeItem('moomoo_oauth_state_tmp');
+        localStorage.removeItem('moomoo_code_verifier_tmp');
+      } catch (e) { /* ignore */ }
+
+      const cid = state.moomooClientId || loadStoredMoomooClientId();
+      if (!retState || retState !== savedState || !codeVerifier || !cid) {
+        showToast('Moomoo OAuth のセッション検証に失敗しました。もう一度ログインしてください', 'warn');
+        return;
+      }
+
+      try {
+        const body = new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: code,
+          client_id: cid,
+          redirect_uri: getMoomooRedirectUri(),
+          code_verifier: codeVerifier
+        });
+        const resp = await fetch('https://webapi.moomoo.com/oauth2/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString()
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.access_token) {
+          throw new Error(data.error_description || data.error || `HTTP ${resp.status}`);
+        }
+        state.moomooToken = data.access_token;
+        state.moomooRefreshToken = data.refresh_token || '';
+        state.moomooTokenExpiresAt = Date.now() + Math.max(60, Number(data.expires_in || 7200) - 60) * 1000;
+        saveStoredMoomooToken(state.moomooToken);
+        saveStoredMoomooRefreshToken(state.moomooRefreshToken);
+        saveStoredMoomooExpiresAt(state.moomooTokenExpiresAt);
+
+        state.provider = 'moomoo';
+        saveStoredProvider('moomoo');
+        const provSel = document.getElementById('providerSelect');
+        if (provSel) provSel.value = 'moomoo';
+        updateMoomooOAuthUi();
+        updateConnectionBadge();
+        showToast('Moomooアカウント認証に成功しました', 'success');
+      } catch (err) {
+        showToast(`Moomooトークン取得エラー: ${err.message}`, 'warn');
+      }
+    }
+
+    async function refreshMoomooAccessToken() {
+      if (!state.moomooRefreshToken || !state.moomooClientId) return false;
+      try {
+        const body = new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: state.moomooRefreshToken,
+          client_id: state.moomooClientId
+        });
+        const resp = await fetch('https://webapi.moomoo.com/oauth2/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString()
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.access_token) return false;
+        state.moomooToken = data.access_token;
+        state.moomooTokenExpiresAt = Date.now() + Math.max(60, Number(data.expires_in || 7200) - 60) * 1000;
+        saveStoredMoomooToken(state.moomooToken);
+        saveStoredMoomooExpiresAt(state.moomooTokenExpiresAt);
+        updateMoomooOAuthUi();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function ensureValidMoomooToken() {
+      if (state.moomooRefreshToken && state.moomooClientId && state.moomooTokenExpiresAt > 0 && Date.now() >= state.moomooTokenExpiresAt) {
+        await refreshMoomooAccessToken();
+      }
+    }
+
+    function clearMoomooOAuth() {
+      state.moomooToken = '';
+      state.moomooRefreshToken = '';
+      state.moomooTokenExpiresAt = 0;
+      saveStoredMoomooToken('');
+      saveStoredMoomooRefreshToken('');
+      saveStoredMoomooExpiresAt(0);
+      const tokEl = document.getElementById('moomooTokenInput');
+      if (tokEl) tokEl.value = '';
+      updateMoomooOAuthUi();
+      updateConnectionBadge();
+      showToast('Moomoo認証情報をクリアしました', 'info');
     }
 
     function loadStoredAiProvider() {
@@ -1168,17 +1430,25 @@
     }
 
     async function fetchMoomooData(stock, tf) {
+      await ensureValidMoomooToken();
       const cfg = TIMEFRAME_CONFIG[tf];
       const mmSym = toMoomooSymbol(stock);
       const tomorrow = new Date(Date.now() + 86400000);
       const endStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
       const url = `https://webapi.moomoo.com/api/v1.0/quote/${encodeURIComponent(mmSym)}/history-kline?end=${endStr}&ktype=${cfg.mmKtype}&num=${cfg.mmNum}&autype=1`;
 
-      const resp = await fetch(url, {
+      let resp = await fetch(url, {
         headers: {
           'Authorization': `Bearer ${state.moomooToken}`
         }
       });
+      if (resp.status === 401 && state.moomooRefreshToken && await refreshMoomooAccessToken()) {
+        resp = await fetch(url, {
+          headers: {
+            'Authorization': `Bearer ${state.moomooToken}`
+          }
+        });
+      }
       if (!resp.ok) {
         let msg = `Moomoo HTTP ${resp.status}`;
         try {
@@ -2854,12 +3124,17 @@ ${recentSummary}
       });
 
       const apiModal = document.getElementById('apiModal');
-      document.getElementById('openApiModalBtn').addEventListener('click', () => {
+      const populateApiModalFields = () => {
         document.getElementById('apiKeyInput').value = state.apiKey;
+        document.getElementById('moomooClientIdInput').value = state.moomooClientId;
         document.getElementById('moomooTokenInput').value = state.moomooToken;
         document.getElementById('geminiKeyInput').value = state.geminiKey;
         document.getElementById('openaiKeyInput').value = state.openaiKey;
         document.getElementById('yfProxyInput').value = state.yfProxyUrl;
+        updateMoomooOAuthUi();
+      };
+      document.getElementById('openApiModalBtn').addEventListener('click', () => {
+        populateApiModalFields();
         apiModal.classList.remove('hidden');
       });
       const closeModal = () => apiModal.classList.add('hidden');
@@ -2868,36 +3143,42 @@ ${recentSummary}
       document.getElementById('autoDetectProxyBtn').addEventListener('click', () => {
         autoDetectWorkingProxy();
       });
+      document.getElementById('moomooOAuthLoginBtn').addEventListener('click', () => {
+        startMoomooOAuth();
+      });
+      document.getElementById('moomooOAuthLogoutBtn').addEventListener('click', () => {
+        clearMoomooOAuth();
+      });
 
       document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
         const key = document.getElementById('apiKeyInput').value.trim();
+        const mmCid = document.getElementById('moomooClientIdInput').value.trim();
         const mmToken = document.getElementById('moomooTokenInput').value.trim();
         const gKey = document.getElementById('geminiKeyInput').value.trim();
         const oKey = document.getElementById('openaiKeyInput').value.trim();
         const proxy = document.getElementById('yfProxyInput').value.trim();
         state.apiKey = key;
+        state.moomooClientId = mmCid;
         state.moomooToken = mmToken;
         state.geminiKey = gKey;
         state.openaiKey = oKey;
         state.yfProxyUrl = proxy;
         saveStoredApiKey(key);
+        saveStoredMoomooClientId(mmCid);
         saveStoredMoomooToken(mmToken);
         saveStoredGeminiKey(gKey);
         saveStoredOpenaiKey(oKey);
         saveStoredYfProxy(proxy);
         state.seriesCache = {};
         state.aiCache = {};
+        updateMoomooOAuthUi();
         updateConnectionBadge();
         closeModal();
         loadActiveStockData(true);
         showToast('接続設定を保存しました', 'success');
       });
       document.getElementById('emptyOpenApiBtn').addEventListener('click', () => {
-        document.getElementById('apiKeyInput').value = state.apiKey;
-        document.getElementById('moomooTokenInput').value = state.moomooToken;
-        document.getElementById('geminiKeyInput').value = state.geminiKey;
-        document.getElementById('openaiKeyInput').value = state.openaiKey;
-        document.getElementById('yfProxyInput').value = state.yfProxyUrl;
+        populateApiModalFields();
         apiModal.classList.remove('hidden');
       });
 
@@ -2911,6 +3192,16 @@ ${recentSummary}
         badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-purple-500/15 text-purple-300 border border-purple-500/30';
         badge.querySelector('.live-dot').className = 'w-1.5 h-1.5 rounded-full bg-purple-400 live-dot';
         text.textContent = state.activeYfProxy ? 'Yahoo Finance (プロキシ自動接続)' : 'Yahoo Finance モード';
+      } else if (state.provider === 'moomoo') {
+        if (state.moomooToken) {
+          badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange-500/15 text-orange-300 border border-orange-500/30';
+          badge.querySelector('.live-dot').className = 'w-1.5 h-1.5 rounded-full bg-orange-400 live-dot';
+          text.textContent = state.moomooRefreshToken ? 'Moomoo証券 (OAuth接続中)' : 'Moomoo証券 接続中';
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+          badge.querySelector('.live-dot').className = 'w-1.5 h-1.5 rounded-full bg-amber-400 live-dot';
+          text.textContent = 'Moomoo証券 未認証';
+        }
       } else if (state.apiKey) {
         badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
         badge.querySelector('.live-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot';
@@ -2922,7 +3213,7 @@ ${recentSummary}
       }
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       if (window.lucide) lucide.createIcons();
       const savedList = loadStoredWatchlist();
       if (savedList) {
@@ -2931,17 +3222,22 @@ ${recentSummary}
       }
       state.provider = loadStoredProvider();
       state.apiKey = loadStoredApiKey();
+      state.moomooClientId = loadStoredMoomooClientId();
       state.moomooToken = loadStoredMoomooToken();
+      state.moomooRefreshToken = loadStoredMoomooRefreshToken();
+      state.moomooTokenExpiresAt = loadStoredMoomooExpiresAt();
       state.aiProvider = loadStoredAiProvider();
       state.geminiKey = loadStoredGeminiKey();
       state.openaiKey = loadStoredOpenaiKey();
       state.yfProxyUrl = loadStoredYfProxy();
       document.getElementById('providerSelect').value = state.provider;
       document.getElementById('aiEngineSelect').value = state.aiProvider;
+      updateMoomooOAuthUi();
       updateConnectionBadge();
       updateMarketStatuses();
       setInterval(updateMarketStatuses, 60000);
       setupEventListeners();
+      await handleMoomooOAuthCallback();
       loadActiveStockData(false);
       resetPolling();
     });
