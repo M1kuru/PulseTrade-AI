@@ -1,6 +1,6 @@
 {
   "name": "PulseTrade AI",
-  "short_name": "PulseTrade",
+  "short_name": "PulseTrade AI",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -9,12 +9,12 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "icon-192.png",
+      "src": "PulseTrade%20AI192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "icon-512.png",
+      "src": "PulseTrade%20AI.png",
       "sizes": "512x512",
       "type": "image/png"
     }
