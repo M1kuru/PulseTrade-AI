@@ -324,7 +324,7 @@
           <span>安:<strong id="legLow" class="text-rose-400 ml-1">--</strong></span>
           <span>終:<strong id="legClose" class="text-white ml-1">--</strong></span>
           <span>出来高:<strong id="legVol" class="text-cyan-300 ml-1">--</strong></span>
-          <span id="legSMA" class="text-amber-300 hidden sm:inline">SMA20: --</span>
+          <span id="legSMA" class="text-amber-300 hidden sm:inline">SMA20: --</span><span class="ml-auto inline-flex items-center gap-2 text-[11px]"><span class="inline-flex items-center gap-1 text-green-400"><span class="w-2 h-2 rounded-sm bg-green-500 inline-block"></span>上昇(緑)</span><span class="inline-flex items-center gap-1 text-red-400"><span class="w-2 h-2 rounded-sm bg-red-500 inline-block"></span>下落(赤)</span></span>
         </div>
 
         <!-- Main Price + Volume Canvas -->
@@ -2400,7 +2400,7 @@
         const x = xAt(i);
         const vh = ((b.volume || 0) / maxVol) * volH;
         const isUp = b.close >= b.open;
-        ctx.fillStyle = isUp ? 'rgba(16, 185, 129, 0.28)' : 'rgba(239, 68, 68, 0.28)';
+        ctx.fillStyle = isUp ? 'rgba(34, 197, 94, 0.28)' : 'rgba(239, 68, 68, 0.28)';
         ctx.fillRect(x - barW / 2, volBaseY - vh, barW, vh);
       });
 
@@ -2428,7 +2428,7 @@
         bars.forEach((b, i) => {
           const x = xAt(i);
           const isUp = b.close >= b.open;
-          const color = isUp ? '#10b981' : '#ef4444';
+          const color = isUp ? '#22c55e' : '#ef4444';
           ctx.strokeStyle = color;
           ctx.fillStyle = color;
           ctx.lineWidth = 1.2;
@@ -2446,9 +2446,9 @@
         });
       } else {
         const isOverallUp = bars[bars.length - 1].close >= bars[0].open;
-        const lineColor = isOverallUp ? '#10b981' : '#ef4444';
+        const lineColor = isOverallUp ? '#22c55e' : '#ef4444';
         const grad = ctx.createLinearGradient(0, padT, 0, padT + priceH);
-        grad.addColorStop(0, isOverallUp ? 'rgba(16, 185, 129, 0.32)' : 'rgba(239, 68, 68, 0.32)');
+        grad.addColorStop(0, isOverallUp ? 'rgba(34, 197, 94, 0.32)' : 'rgba(239, 68, 68, 0.32)');
         grad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
 
         ctx.beginPath();
