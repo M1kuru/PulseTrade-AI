@@ -68,7 +68,7 @@
 <body class="min-h-screen flex flex-col antialiased overflow-x-hidden selection:bg-blue-500/30">
 
   <!-- Top Navigation & API Bar -->
-  <header class="sticky top-0 z-30 bg-terminal-card/95 backdrop-blur border-b border-terminal-border">
+  <header class="lg:sticky lg:top-0 lg:z-30 bg-terminal-card/95 backdrop-blur border-b border-terminal-border">
     <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
       <!-- Brand -->
       <div class="flex items-center gap-2.5">
@@ -189,16 +189,20 @@
   </header>
 
   <!-- Mobile-only Quick Access Tag Bar (hidden on PC) -->
-  <nav id="mobileQuickNav" aria-label="スマホ用クイック移動" class="lg:hidden sticky top-0 z-30 bg-terminal-panel/95 backdrop-blur border-b border-terminal-border">
-    <div class="px-3 py-1.5 flex items-center gap-2">
-      <button id="mobileJumpChartBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold bg-terminal-bg text-slate-200 border border-terminal-border active:bg-slate-800 transition">
-        <i data-lucide="candlestick-chart" class="w-3.5 h-3.5 text-cyan-400"></i>
-        <span>チャート・分析</span>
+  <nav id="mobileQuickNav" aria-label="スマホ用クイック移動" class="lg:hidden sticky top-0 z-40 bg-terminal-panel/95 backdrop-blur border-b border-terminal-border shadow-md">
+    <div class="px-2.5 py-1.5 grid grid-cols-3 gap-1.5">
+      <button id="mobileJumpChartBtn" type="button" class="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-terminal-bg text-slate-200 border border-terminal-border active:bg-slate-800 transition whitespace-nowrap">
+        <i data-lucide="candlestick-chart" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i>
+        <span>チャート</span>
       </button>
-      <button id="mobileJumpWatchlistBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold bg-blue-600/20 text-blue-200 border border-blue-500/40 active:bg-blue-600/35 transition">
-        <i data-lucide="list-filter" class="w-3.5 h-3.5 text-blue-400"></i>
-        <span>ウォッチリスト</span>
-        <span id="mobileWatchlistCountBadge" class="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-mono tabular-nums bg-blue-500/30 text-blue-100">13</span>
+      <button id="mobileJumpAiBtn" type="button" class="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-indigo-600/20 text-indigo-200 border border-indigo-500/40 active:bg-indigo-600/35 transition whitespace-nowrap">
+        <i data-lucide="brain-circuit" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i>
+        <span>AI解析</span>
+      </button>
+      <button id="mobileJumpWatchlistBtn" type="button" class="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-blue-600/20 text-blue-200 border border-blue-500/40 active:bg-blue-600/35 transition whitespace-nowrap">
+        <i data-lucide="list-filter" class="w-3.5 h-3.5 text-blue-400 shrink-0"></i>
+        <span>銘柄一覧</span>
+        <span id="mobileWatchlistCountBadge" class="px-1 rounded-full text-[10px] font-mono tabular-nums bg-blue-500/30 text-blue-100">13</span>
       </button>
     </div>
   </nav>
@@ -437,7 +441,7 @@
       </div>
 
       <!-- AI Deep Stock Analysis & Buy/Sell Recommendation Panel -->
-      <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+      <div id="aiAnalysisSection" class="scroll-mt-14 bg-terminal-card border border-terminal-border rounded-xl p-4 sm:p-5 flex flex-col gap-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-terminal-border">
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
@@ -1850,56 +1854,67 @@
       const tomorrow = new Date(Date.now() + 86400000);
       const endStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
       const isUsIntraday = stock.market !== 'TSE' && [1, 6, 26, 8, 9].includes(cfg.mmKtype);
-      const extParam = isUsIntraday ? '&extended_time=2' : '';
-      const url = moomooEndpoint(`/api/v1.0/quote/${encodeURIComponent(mmSym)}/history-kline?end=${endStr}&ktype=${cfg.mmKtype}&num=${cfg.mmNum}&autype=1${extParam}`);
+      const extModes = isUsIntraday ? [2, 1, 0] : [0];
+      const reqNum = cfg.mmKtype === 1 ? 370 : Math.min(370, Math.max(cfg.mmNum || 120, 120));
 
-      let resp = await fetch(url, {
-        headers: {
-          'Authorization': `Bearer ${state.moomooToken}`
-        }
-      });
-      if (resp.status === 401 && state.moomooRefreshToken && await refreshMoomooAccessToken()) {
-        resp = await fetch(url, {
+      let mapped = [];
+      let lastErrMsg = '';
+      for (const extMode of extModes) {
+        const extParam = isUsIntraday ? `&extended_time=${extMode}` : '';
+        const url = moomooEndpoint(`/api/v1.0/quote/${encodeURIComponent(mmSym)}/history-kline?end=${endStr}&ktype=${cfg.mmKtype}&num=${reqNum}&autype=1${extParam}`);
+
+        let resp = await fetch(url, {
           headers: {
             'Authorization': `Bearer ${state.moomooToken}`
           }
         });
+        if (resp.status === 401 && state.moomooRefreshToken && await refreshMoomooAccessToken()) {
+          resp = await fetch(url, {
+            headers: {
+              'Authorization': `Bearer ${state.moomooToken}`
+            }
+          });
+        }
+        if (!resp.ok) {
+          let msg = `Moomoo HTTP ${resp.status}`;
+          try {
+            const errJ = await resp.json();
+            if (errJ?.ret_msg) msg = errJ.ret_msg;
+          } catch (_) {}
+          lastErrMsg = msg;
+          if (resp.status === 401 || resp.status === 403) throw new Error(msg);
+          continue;
+        }
+        const json = await resp.json();
+        if (json.ret_code !== 0) {
+          lastErrMsg = json.ret_msg || `Moomooエラー (${json.ret_code})`;
+          continue;
+        }
+        const list = json?.data?.kline_list || [];
+        const volScale = Math.pow(10, json?.data?.volume_precision || 0);
+        const valid = list.map(item => ({
+          datetime: formatTimestamp(item.time_key, tf),
+          timestamp: item.time_key,
+          open: Number(item.open),
+          high: Number(item.high),
+          low: Number(item.low),
+          close: Number(item.close),
+          volume: Math.round((Number(item.volume) || 0) / volScale),
+          _raw: item
+        })).filter(b =>
+          Number.isFinite(b.open) && b.open > 0 &&
+          Number.isFinite(b.high) && b.high > 0 &&
+          Number.isFinite(b.low) && b.low > 0 &&
+          Number.isFinite(b.close) && b.close > 0
+        );
+        if (valid.length > 0) {
+          mapped = valid;
+          break;
+        }
+        lastErrMsg = 'Moomoo証券から有効な価格バーが得られませんでした';
       }
-      if (!resp.ok) {
-        let msg = `Moomoo HTTP ${resp.status}`;
-        try {
-          const errJ = await resp.json();
-          if (errJ?.ret_msg) msg = errJ.ret_msg;
-        } catch (_) {}
-        throw new Error(msg);
-      }
-      const json = await resp.json();
-      if (json.ret_code !== 0) {
-        throw new Error(json.ret_msg || `Moomooエラー (${json.ret_code})`);
-      }
-      const list = json?.data?.kline_list || [];
-      if (!list.length) {
-        throw new Error('Moomoo証券から該当銘柄のローソク足データが得られませんでした');
-      }
-
-      const volScale = Math.pow(10, json?.data?.volume_precision || 0);
-      const mapped = list.map(item => ({
-        datetime: formatTimestamp(item.time_key, tf),
-        timestamp: item.time_key,
-        open: Number(item.open),
-        high: Number(item.high),
-        low: Number(item.low),
-        close: Number(item.close),
-        volume: Math.round((Number(item.volume) || 0) / volScale),
-        _raw: item
-      })).filter(b =>
-        Number.isFinite(b.open) && b.open > 0 &&
-        Number.isFinite(b.high) && b.high > 0 &&
-        Number.isFinite(b.low) && b.low > 0 &&
-        Number.isFinite(b.close) && b.close > 0
-      );
       if (!mapped.length) {
-        throw new Error('Moomoo証券から有効な価格バーが得られませんでした');
+        throw new Error(lastErrMsg || 'Moomoo証券から有効な価格バーが得られませんでした');
       }
 
       const lastItem = mapped[mapped.length - 1]._raw;
@@ -3777,6 +3792,13 @@ ${recentSummary}
       if (mJumpChart) {
         mJumpChart.addEventListener('click', () => {
           window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+      const mJumpAi = document.getElementById('mobileJumpAiBtn');
+      if (mJumpAi) {
+        mJumpAi.addEventListener('click', () => {
+          const aiSec = document.getElementById('aiAnalysisSection');
+          if (aiSec) aiSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
       }
       const mBackChart = document.getElementById('mobileBackToChartBtn');
