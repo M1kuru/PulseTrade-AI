@@ -866,11 +866,11 @@
             <input
               id="stockSearchKvUrlInput"
               type="text"
-              placeholder="例: https://pulsetrade-search.あなたのID.workers.dev"
+              placeholder="空欄時はアカウント同期URL（sync）を自動使用"
               class="w-full bg-terminal-bg border border-terminal-border focus:border-amber-500 rounded-lg px-3 py-2 text-xs text-white font-mono outline-none"
             />
             <p id="stockKvStatusHint" class="text-[11px] text-slate-400">
-              ※ 設定すると、検索した銘柄・追加した銘柄をKV空間に自動保存し、次回以降の検索や他端末から高速に候補を呼び出せます。
+              ※ 空欄の場合は「アカウント」タブのクラウド同期URL（sync）を自動で使用します。検索・追加した銘柄をKV空間に保存して次回以降や他端末から高速に候補を呼び出せます。
             </p>
           </div>
         </div>
@@ -1688,8 +1688,12 @@
       } catch (e) { /* ignore */ }
     }
 
+    function getEffectiveStockSearchKvUrl() {
+      return (state.stockSearchKvUrl || state.accountSyncUrl || '').trim().replace(/\/+$/, '');
+    }
+
     async function searchStockKv(q) {
-      const base = (state.stockSearchKvUrl || '').trim().replace(/\/+$/, '');
+      const base = getEffectiveStockSearchKvUrl();
       if (!base || !q) return [];
       try {
         const resp = await fetch(`${base}/search?q=${encodeURIComponent(q)}`, { method: 'GET' });
@@ -1716,7 +1720,7 @@
     }
 
     async function saveStockToKv(stockObj) {
-      const base = (state.stockSearchKvUrl || '').trim().replace(/\/+$/, '');
+      const base = getEffectiveStockSearchKvUrl();
       if (!base || !stockObj || !stockObj.symbol || !stockObj.market) return;
       try {
         await fetch(`${base}/save`, {
@@ -1743,10 +1747,11 @@
     async function testStockSearchKv() {
       const inputEl = document.getElementById('stockSearchKvUrlInput');
       const hintEl = document.getElementById('stockKvStatusHint');
-      const base = (inputEl ? inputEl.value : state.stockSearchKvUrl || '').trim().replace(/\/+$/, '');
+      const rawInput = inputEl ? inputEl.value.trim() : '';
+      const base = (rawInput || getEffectiveStockSearchKvUrl()).replace(/\/+$/, '');
       if (!base) {
-        if (hintEl) hintEl.textContent = '※ URLを入力してから接続テストを実行してください。';
-        showToast('株価検索KVのURLを入力してください', 'warn');
+        if (hintEl) hintEl.textContent = '※ URLまたはアカウント同期URL（sync）を設定してから接続テストを実行してください。';
+        showToast('株価検索KVまたはsyncのURLが未設定です', 'warn');
         return;
       }
       if (hintEl) hintEl.textContent = '接続テスト中...';
