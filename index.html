@@ -180,7 +180,7 @@
 <body class="min-h-screen flex flex-col antialiased overflow-x-hidden selection:bg-blue-500/30">
 
   <!-- Top Navigation & API Bar -->
-  <header class="lg:sticky lg:top-0 lg:z-30 bg-terminal-card/95 backdrop-blur border-b border-terminal-border">
+  <header class="relative z-40 bg-terminal-card/95 backdrop-blur border-b border-terminal-border">
     <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
       <!-- Brand -->
       <div class="flex items-center gap-2.5">
@@ -280,43 +280,50 @@
     </div>
   </header>
 
-  <!-- Mobile-only Quick Access Tag Bar (hidden on PC) -->
-  <nav id="mobileQuickNav" aria-label="スマホ用クイック移動" class="lg:hidden sticky top-0 z-40 bg-terminal-panel/95 backdrop-blur border-b border-terminal-border shadow-md">
-    <div class="px-2.5 py-1.5 grid grid-cols-3 gap-1.5">
-      <button id="mobileJumpChartBtn" type="button" class="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-terminal-bg text-slate-200 border border-terminal-border active:bg-slate-800 transition whitespace-nowrap">
-        <i data-lucide="candlestick-chart" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i>
-        <span>チャート</span>
-      </button>
-      <button id="mobileJumpAiBtn" type="button" class="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-indigo-600/20 text-indigo-200 border border-indigo-500/40 active:bg-indigo-600/35 transition whitespace-nowrap">
-        <i data-lucide="brain-circuit" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i>
-        <span>AI解析</span>
-      </button>
-      <button id="mobileJumpWatchlistBtn" type="button" class="inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-blue-600/20 text-blue-200 border border-blue-500/40 active:bg-blue-600/35 transition whitespace-nowrap">
-        <i data-lucide="list-filter" class="w-3.5 h-3.5 text-blue-400 shrink-0"></i>
-        <span>銘柄一覧</span>
-        <span id="mobileWatchlistCountBadge" class="px-1 rounded-full text-[10px] font-mono tabular-nums bg-blue-500/30 text-blue-100">13</span>
-      </button>
-    </div>
+  <!-- App Shell: PC Left Nav + Main Content (zero overlap at any screen size) -->
+  <div class="flex-1 flex w-full min-h-0">
+  <!-- PC Left Side Navigation Tabs (hidden on mobile) -->
+  <nav id="pcLeftNav" aria-label="PC用左サイドナビ" class="hidden lg:flex w-[88px] shrink-0 bg-terminal-card/95 border-r border-terminal-border flex-col items-center py-4 px-1.5 gap-2">
+    <button type="button" data-nav-target="watchlist" class="app-nav-btn w-full h-[60px] shrink-0 flex flex-col items-center justify-center gap-1 px-1 rounded-xl text-[10px] font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition relative">
+      <i data-lucide="list-filter" class="w-4 h-4 text-blue-400"></i>
+      <span class="leading-tight text-center">ウォッチ<br/>リスト</span>
+      <span class="nav-wl-badge absolute top-1 right-1 px-1 rounded-full text-[9px] font-mono bg-blue-600/30 text-blue-200">13</span>
+    </button>
+    <button type="button" data-nav-target="chart" class="app-nav-btn w-full h-[60px] shrink-0 flex flex-col items-center justify-center gap-1 px-1 rounded-xl text-[10px] font-semibold bg-blue-600/20 text-blue-200 border border-blue-500/40 transition relative">
+      <i data-lucide="candlestick-chart" class="w-4 h-4 text-cyan-400"></i>
+      <span class="leading-tight text-center">チャート</span>
+    </button>
+    <button type="button" data-nav-target="ai" class="app-nav-btn w-full h-[60px] shrink-0 flex flex-col items-center justify-center gap-1 px-1 rounded-xl text-[10px] font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition relative">
+      <i data-lucide="brain-circuit" class="w-4 h-4 text-indigo-400"></i>
+      <span class="leading-tight text-center">AI解析</span>
+    </button>
+    <button type="button" data-nav-target="orderbook" class="app-nav-btn w-full h-[60px] shrink-0 flex flex-col items-center justify-center gap-1 px-1 rounded-xl text-[10px] font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition relative">
+      <i data-lucide="layers" class="w-4 h-4 text-orange-400"></i>
+      <span class="leading-tight text-center">板情報</span>
+    </button>
+    <button type="button" data-nav-target="settings" class="app-nav-btn w-full h-[60px] shrink-0 flex flex-col items-center justify-center gap-1 px-1 rounded-xl text-[10px] font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition relative">
+      <i data-lucide="settings" class="w-4 h-4 text-slate-300"></i>
+      <span class="leading-tight text-center">設定</span>
+    </button>
   </nav>
-
   <!-- Main Workspace -->
-  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+  <main class="flex-1 min-w-0 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 pb-24 lg:pb-6 flex flex-col gap-4">
 
     <!-- Left Sidebar: Market Filter & Watchlist -->
-    <aside id="watchlistSection" class="lg:col-span-3 flex flex-col gap-3 order-2 lg:order-1 scroll-mt-14">
+    <aside id="watchlistSection" class="hidden w-full max-w-3xl mx-auto flex flex-col gap-3">
       <div class="bg-terminal-card border border-terminal-border rounded-xl p-3 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-sm font-semibold text-white flex items-center gap-1.5">
-            <i data-lucide="list-filter" class="w-4 h-4 text-blue-400"></i>
-            市場別ウォッチリスト
+          <h2 class="text-sm font-semibold text-white flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="list-filter" class="w-4 h-4 text-blue-400 shrink-0"></i>
+            <span>ウォッチリスト</span>
           </h2>
-          <div class="flex items-center gap-1.5">
-            <button id="mobileBackToChartBtn" type="button" class="lg:hidden inline-flex items-center gap-1 text-[10px] font-medium text-blue-300 hover:text-white px-2 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 transition">
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="mobileBackToChartBtn" type="button" class="lg:hidden inline-flex items-center gap-1 text-[10px] font-medium text-blue-300 hover:text-white px-2 py-0.5 rounded bg-blue-600/20 border border-blue-500/40 transition whitespace-nowrap">
               <i data-lucide="arrow-up" class="w-3 h-3"></i>
               <span>チャートへ</span>
             </button>
-            <span id="watchlistCount" class="text-[11px] text-slate-400 tabular-nums">13銘柄</span>
-            <button id="resetWatchlistBtn" type="button" title="初期リストに戻す" class="text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700 transition">
+            <span id="watchlistCount" class="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">13銘柄</span>
+            <button id="resetWatchlistBtn" type="button" title="初期リストに戻す" class="text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700 transition whitespace-nowrap">
               初期化
             </button>
           </div>
@@ -331,7 +338,7 @@
         </div>
 
         <!-- Stock List -->
-        <div id="watchlistContainer" class="flex flex-col gap-1.5 max-h-[340px] lg:max-h-[540px] overflow-y-auto pr-0.5">
+        <div id="watchlistContainer" class="flex flex-col gap-1.5 max-h-[calc(100vh-290px)] min-h-[260px] overflow-y-auto pr-0.5">
         </div>
 
         <!-- Custom Ticker / Name Quick Add -->
@@ -352,10 +359,10 @@
     </aside>
 
     <!-- Center & Right: Selected Stock Header, Charts, & AI Analysis -->
-    <section class="lg:col-span-9 flex flex-col gap-4 order-1 lg:order-2">
+    <section id="mainContentSection" class="w-full flex flex-col gap-4">
 
       <!-- Selected Stock Quote Banner -->
-      <div class="bg-terminal-card border border-terminal-border rounded-xl p-4">
+      <div id="chartSection" class="scroll-mt-28 bg-terminal-card border border-terminal-border rounded-xl p-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div class="flex flex-wrap items-center gap-2 mb-1">
@@ -398,7 +405,7 @@
       </div>
 
       <!-- Chart Controls & Canvas Card -->
-      <div class="bg-terminal-card border border-terminal-border rounded-xl p-3 sm:p-4 flex flex-col gap-3">
+      <div id="chartCardWrapper" class="bg-terminal-card border border-terminal-border rounded-xl p-3 sm:p-4 flex flex-col gap-3">
         <!-- Toolbar: Chart Type + Timeframes + Overlays -->
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
           <!-- Timeframe Buttons (All 12 requested) -->
@@ -533,7 +540,7 @@
       </div>
 
       <!-- AI Deep Stock Analysis & Buy/Sell Recommendation Panel -->
-      <div id="aiAnalysisSection" class="scroll-mt-14 bg-terminal-card border border-terminal-border rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+      <div id="aiAnalysisSection" class="hidden bg-terminal-card border border-terminal-border rounded-xl p-4 sm:p-5 flex flex-col gap-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-terminal-border">
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
@@ -645,6 +652,34 @@
       </div>
     </section>
   </main>
+  </div>
+
+  <!-- Mobile Fixed Bottom Navigation Tabs (hidden on PC) -->
+  <nav id="mobileBottomNav" aria-label="スマホ用下部ナビ" class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-terminal-card/95 backdrop-blur border-t border-terminal-border shadow-[0_-4px_20px_rgba(0,0,0,0.35)]" style="padding-bottom: max(0.35rem, env(safe-area-inset-bottom));">
+    <div class="grid grid-cols-5 gap-0.5 px-1 pt-1.5">
+      <button type="button" data-nav-target="watchlist" class="app-nav-btn h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-medium text-slate-300 active:bg-slate-800 transition relative">
+        <i data-lucide="list-filter" class="w-4 h-4 text-blue-400"></i>
+        <span class="truncate max-w-full">ウォッチ</span>
+        <span class="nav-wl-badge absolute top-0.5 right-2 px-1 rounded-full text-[9px] font-mono bg-blue-600/30 text-blue-200">13</span>
+      </button>
+      <button type="button" data-nav-target="chart" class="app-nav-btn h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-semibold bg-blue-600/20 text-blue-200 border border-blue-500/40 active:bg-blue-600/30 transition">
+        <i data-lucide="candlestick-chart" class="w-4 h-4 text-cyan-400"></i>
+        <span>チャート</span>
+      </button>
+      <button type="button" data-nav-target="ai" class="app-nav-btn h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-medium text-slate-300 active:bg-slate-800 transition">
+        <i data-lucide="brain-circuit" class="w-4 h-4 text-indigo-400"></i>
+        <span>AI解析</span>
+      </button>
+      <button type="button" data-nav-target="orderbook" class="app-nav-btn h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-medium text-slate-300 active:bg-slate-800 transition">
+        <i data-lucide="layers" class="w-4 h-4 text-orange-400"></i>
+        <span>板情報</span>
+      </button>
+      <button type="button" data-nav-target="settings" class="app-nav-btn h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-medium text-slate-300 active:bg-slate-800 transition">
+        <i data-lucide="settings" class="w-4 h-4 text-slate-300"></i>
+        <span>設定</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- Unified Settings Modal (Broker / API / Account) -->
   <div id="apiModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -821,6 +856,23 @@
               ※ 空欄のままでも複数の公開CORSプロキシ（corsproxy.io / allorigins / codetabs）から接続可能なURLを自動取得して使用します。
             </p>
           </div>
+          <div class="space-y-1.5 pt-2 border-t border-terminal-border">
+            <div class="flex items-center justify-between">
+              <label for="stockSearchKvUrlInput" class="block text-xs font-medium text-slate-300">株価検索KV サーバーURL（Cloudflare Workers + KV）</label>
+              <button id="testStockKvBtn" type="button" class="text-[11px] px-2 py-0.5 rounded bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-500/40 transition">
+                接続テスト
+              </button>
+            </div>
+            <input
+              id="stockSearchKvUrlInput"
+              type="text"
+              placeholder="例: https://pulsetrade-search.あなたのID.workers.dev"
+              class="w-full bg-terminal-bg border border-terminal-border focus:border-amber-500 rounded-lg px-3 py-2 text-xs text-white font-mono outline-none"
+            />
+            <p id="stockKvStatusHint" class="text-[11px] text-slate-400">
+              ※ 設定すると、検索した銘柄・追加した銘柄をKV空間に自動保存し、次回以降の検索や他端末から高速に候補を呼び出せます。
+            </p>
+          </div>
         </div>
 
         <!-- Tab 3: Account & Cloud Sync -->
@@ -887,7 +939,7 @@
   </div>
 
   <!-- Toast Container -->
-  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+  <div id="toastContainer" class="fixed bottom-20 lg:bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
 
   <script>
     const PRESET_STOCKS = [
@@ -988,10 +1040,12 @@
       accountSyncUrl: '',
       authMode: 'login',
       theme: 'dark',
+      activeTab: 'chart',
       aiProvider: 'gemini', // 'gemini' | 'openai'
       geminiKey: '',
       openaiKey: '',
       yfProxyUrl: '',
+      stockSearchKvUrl: '',
       activeYfProxy: null,
       aiCache: {},
       stocks: JSON.parse(JSON.stringify(PRESET_STOCKS)),
@@ -1134,6 +1188,7 @@
         geminiKey: state.geminiKey,
         openaiKey: state.openaiKey,
         yfProxyUrl: state.yfProxyUrl,
+        stockSearchKvUrl: state.stockSearchKvUrl,
         theme: state.theme,
         updatedAt: Date.now()
       };
@@ -1157,6 +1212,7 @@
       if (typeof p.geminiKey === 'string') { state.geminiKey = p.geminiKey; saveStoredGeminiKey(p.geminiKey); }
       if (typeof p.openaiKey === 'string') { state.openaiKey = p.openaiKey; saveStoredOpenaiKey(p.openaiKey); }
       if (typeof p.yfProxyUrl === 'string') { state.yfProxyUrl = p.yfProxyUrl; saveStoredYfProxy(p.yfProxyUrl); }
+      if (typeof p.stockSearchKvUrl === 'string') { state.stockSearchKvUrl = p.stockSearchKvUrl; saveStoredStockSearchKvUrl(p.stockSearchKvUrl); }
       if (p.theme === 'light' || p.theme === 'dark') { applyTheme(p.theme, true); }
 
       const provSel = document.getElementById('providerSelect');
@@ -1618,6 +1674,93 @@
         if (url) localStorage.setItem('yf_proxy_url', url);
         else localStorage.removeItem('yf_proxy_url');
       } catch (e) { /* ignore */ }
+    }
+
+    function loadStoredStockSearchKvUrl() {
+      try { return (localStorage.getItem('pulsetrade_stock_search_kv_url_v1') || '').trim().replace(/\/+$/, ''); } catch (e) { return ''; }
+    }
+
+    function saveStoredStockSearchKvUrl(url) {
+      try {
+        const clean = (url || '').trim().replace(/\/+$/, '');
+        if (clean) localStorage.setItem('pulsetrade_stock_search_kv_url_v1', clean);
+        else localStorage.removeItem('pulsetrade_stock_search_kv_url_v1');
+      } catch (e) { /* ignore */ }
+    }
+
+    async function searchStockKv(q) {
+      const base = (state.stockSearchKvUrl || '').trim().replace(/\/+$/, '');
+      if (!base || !q) return [];
+      try {
+        const resp = await fetch(`${base}/search?q=${encodeURIComponent(q)}`, { method: 'GET' });
+        if (!resp.ok) return [];
+        const data = await resp.json();
+        const rawList = Array.isArray(data) ? data : (Array.isArray(data.results) ? data.results : []);
+        return rawList
+          .filter(item => item && item.symbol && item.market)
+          .slice(0, 15)
+          .map(item => ({
+            symbol: String(item.symbol).trim(),
+            name: String(item.name || item.enName || item.symbol).trim(),
+            enName: String(item.enName || item.name || item.symbol).trim(),
+            market: String(item.market).trim().toUpperCase(),
+            mic: item.mic || (String(item.market).toUpperCase() === 'TSE' ? 'XTKS' : (String(item.market).toUpperCase() === 'NYSE' ? 'XNYS' : 'XNAS')),
+            currency: item.currency || (String(item.market).toUpperCase() === 'TSE' ? 'JPY' : 'USD'),
+            sector: item.sector || '株式',
+            aliases: item.aliases || '',
+            fromKv: true
+          }));
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function saveStockToKv(stockObj) {
+      const base = (state.stockSearchKvUrl || '').trim().replace(/\/+$/, '');
+      if (!base || !stockObj || !stockObj.symbol || !stockObj.market) return;
+      try {
+        await fetch(`${base}/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            stock: {
+              symbol: String(stockObj.symbol).trim(),
+              name: String(stockObj.name || stockObj.symbol).trim(),
+              enName: String(stockObj.enName || stockObj.name || stockObj.symbol).trim(),
+              market: String(stockObj.market).trim().toUpperCase(),
+              mic: stockObj.mic || (String(stockObj.market).toUpperCase() === 'TSE' ? 'XTKS' : (String(stockObj.market).toUpperCase() === 'NYSE' ? 'XNYS' : 'XNAS')),
+              currency: stockObj.currency || (String(stockObj.market).toUpperCase() === 'TSE' ? 'JPY' : 'USD'),
+              sector: stockObj.sector || '株式',
+              aliases: stockObj.aliases || ''
+            }
+          })
+        });
+      } catch (e) {
+        // non-blocking
+      }
+    }
+
+    async function testStockSearchKv() {
+      const inputEl = document.getElementById('stockSearchKvUrlInput');
+      const hintEl = document.getElementById('stockKvStatusHint');
+      const base = (inputEl ? inputEl.value : state.stockSearchKvUrl || '').trim().replace(/\/+$/, '');
+      if (!base) {
+        if (hintEl) hintEl.textContent = '※ URLを入力してから接続テストを実行してください。';
+        showToast('株価検索KVのURLを入力してください', 'warn');
+        return;
+      }
+      if (hintEl) hintEl.textContent = '接続テスト中...';
+      try {
+        const resp = await fetch(`${base}/search?q=7203`, { method: 'GET' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        const count = Array.isArray(data) ? data.length : (Array.isArray(data.results) ? data.results.length : 0);
+        if (hintEl) hintEl.textContent = `接続OK（テスト検索件数: ${count}件）`;
+        showToast('株価検索KVサーバーへの接続を確認しました', 'success');
+      } catch (err) {
+        if (hintEl) hintEl.textContent = `接続エラー: ${err.message || err}`;
+        showToast('株価検索KVサーバーに接続できませんでした', 'error');
+      }
     }
 
     function showToast(message, type = 'info') {
@@ -2168,11 +2311,17 @@
     function renderMoomooTape(stock, tape) {
       const panel = document.getElementById('moomooTapePanel');
       if (!panel) return;
+      const showNow = state.activeTab === 'orderbook';
+      panel.classList.toggle('hidden', !showNow);
       if (state.provider !== 'moomoo' || !state.moomooToken) {
-        panel.classList.add('hidden');
+        const bookEl = document.getElementById('moomooOrderBookBody');
+        const tickEl = document.getElementById('moomooTickerBody');
+        const statusEl = document.getElementById('moomooTapeStatus');
+        if (statusEl) statusEl.textContent = 'Moomoo未接続';
+        if (bookEl) bookEl.innerHTML = '<div class="text-slate-400 text-center py-6">「設定 → 使う証券 / API」でMoomoo証券を接続すると板情報が表示されます</div>';
+        if (tickEl) tickEl.innerHTML = '<div class="text-slate-400 text-center py-6">「設定 → 使う証券 / API」でMoomoo証券を接続すると歩み値が表示されます</div>';
         return;
       }
-      panel.classList.remove('hidden');
 
       const statusEl = document.getElementById('moomooTapeStatus');
       const nowStr = new Date().toLocaleTimeString('ja-JP', { hour12: false });
@@ -2332,8 +2481,16 @@
       let errorMsg = '';
 
       const mmPanel = document.getElementById('moomooTapePanel');
-      if (mmPanel && (state.provider !== 'moomoo' || !state.moomooToken)) {
-        mmPanel.classList.add('hidden');
+      if (mmPanel) {
+        mmPanel.classList.toggle('hidden', state.activeTab !== 'orderbook');
+        if (state.provider !== 'moomoo' || !state.moomooToken) {
+          const bookEl = document.getElementById('moomooOrderBookBody');
+          const tickEl = document.getElementById('moomooTickerBody');
+          const statusEl = document.getElementById('moomooTapeStatus');
+          if (statusEl) statusEl.textContent = 'Moomoo未接続';
+          if (bookEl) bookEl.innerHTML = '<div class="text-slate-400 text-center py-6">「設定 → 使う証券 / API」でMoomoo証券を接続すると板情報が表示されます</div>';
+          if (tickEl) tickEl.innerHTML = '<div class="text-slate-400 text-center py-6">「設定 → 使う証券 / API」でMoomoo証券を接続すると歩み値が表示されます</div>';
+        }
       }
 
       if (state.provider === 'moomoo') {
@@ -2577,8 +2734,9 @@
       const container = document.getElementById('watchlistContainer');
       const filtered = state.stocks.filter(s => state.marketFilter === 'ALL' || s.market === state.marketFilter);
       document.getElementById('watchlistCount').textContent = `${filtered.length}銘柄`;
-      const mobileBadge = document.getElementById('mobileWatchlistCountBadge');
-      if (mobileBadge) mobileBadge.textContent = `${filtered.length}`;
+      document.querySelectorAll('.nav-wl-badge').forEach(el => {
+        el.textContent = `${filtered.length}`;
+      });
 
       container.innerHTML = '';
       if (filtered.length === 0) {
@@ -2620,10 +2778,8 @@
         selectBtn.addEventListener('click', () => {
           state.selectedKey = k;
           state.hoverIndex = -1;
+          if (typeof window.switchAppTab === 'function') window.switchAppTab('chart');
           loadActiveStockData(false);
-          if (window.innerWidth < 1024) {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }
         });
 
         const actionsWrap = document.createElement('div');
@@ -2738,6 +2894,7 @@
         state.stocks.unshift(stockObj);
         saveStoredWatchlist(state.stocks);
       }
+      saveStockToKv(stockObj);
       state.selectedKey = k;
       state.hoverIndex = -1;
       loadActiveStockData(true);
@@ -3629,34 +3786,38 @@ ${recentSummary}
       });
 
       async function fetchRemoteMatches(q) {
-        if (state.provider === 'moomoo') {
-        if (state.moomooToken) {
-          badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange-500/15 text-orange-300 border border-orange-500/30';
-          badge.querySelector('.live-dot').className = 'w-1.5 h-1.5 rounded-full bg-orange-400 live-dot';
-          text.textContent = 'Moomoo証券 OpenAPI 接続中';
-        } else {
-          badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
-          badge.querySelector('.live-dot').className = 'w-1.5 h-1.5 rounded-full bg-amber-400 live-dot';
-          text.textContent = 'Moomoo証券 Token未設定';
-        }
-      } else if (state.provider === 'yahoo') {
-          return await searchYahooSymbols(q);
-        } else if (state.apiKey) {
-          const td = await searchTwelveDataSymbols(q);
-          return td.map(r => {
-            const market = r.mic_code === 'XTKS' || r.mic_code === 'XJPX' ? 'TSE' : r.mic_code === 'XNYS' ? 'NYSE' : 'NASDAQ';
-            return {
-              symbol: r.symbol,
-              name: r.instrument_name,
-              enName: r.instrument_name,
-              market,
-              mic: r.mic_code,
-              currency: r.currency || (market === 'TSE' ? 'JPY' : 'USD'),
-              sector: r.instrument_type || '株式'
-            };
-          });
-        }
-        return [];
+        const kvPromise = searchStockKv(q);
+        const providerPromise = (async () => {
+          if (state.provider === 'yahoo') {
+            return await searchYahooSymbols(q);
+          } else if (state.provider === 'twelvedata' && state.apiKey) {
+            const td = await searchTwelveDataSymbols(q);
+            return td.map(r => {
+              const market = r.mic_code === 'XTKS' || r.mic_code === 'XJPX' ? 'TSE' : r.mic_code === 'XNYS' ? 'NYSE' : 'NASDAQ';
+              return {
+                symbol: r.symbol,
+                name: r.instrument_name,
+                enName: r.instrument_name,
+                market,
+                mic: r.mic_code,
+                currency: r.currency || (market === 'TSE' ? 'JPY' : 'USD'),
+                sector: r.instrument_type || '株式'
+              };
+            });
+          }
+          return [];
+        })();
+        const [kvRes, provRes] = await Promise.all([kvPromise, providerPromise]);
+        const seen = new Set();
+        const merged = [];
+        [...kvRes, ...provRes].forEach(item => {
+          const k = stockKey(item);
+          if (!seen.has(k)) {
+            seen.add(k);
+            merged.push(item);
+          }
+        });
+        return merged;
       }
 
       function renderDropdownResults(targetDropdown, targetInput, localMatches, remoteMatches) {
@@ -3688,7 +3849,8 @@ ${recentSummary}
             const item = document.createElement('button');
             item.type = 'button';
             item.className = 'w-full text-left px-3 py-2 hover:bg-slate-800 flex items-center justify-between text-xs';
-            item.innerHTML = `<div class="min-w-0 truncate"><span class="font-mono font-bold text-cyan-300">${r.symbol}</span> <span class="text-slate-200 ml-1.5">${r.name}</span></div><div class="flex items-center gap-1.5 shrink-0 ml-2"><span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-900/60 text-blue-300">${r.market === 'TSE' ? '東証' : r.market}</span><span class="text-[10px] text-emerald-400">+追加</span></div>`;
+            const kvTag = r.fromKv ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">KV</span>' : '';
+            item.innerHTML = `<div class="min-w-0 truncate"><span class="font-mono font-bold text-cyan-300">${r.symbol}</span> <span class="text-slate-200 ml-1.5">${r.name}</span></div><div class="flex items-center gap-1.5 shrink-0 ml-2">${kvTag}<span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-900/60 text-blue-300">${r.market === 'TSE' ? '東証' : r.market}</span><span class="text-[10px] text-emerald-400">+追加</span></div>`;
             item.addEventListener('click', () => {
               addOrSelectStock(r);
               targetDropdown.classList.add('hidden');
@@ -3875,6 +4037,7 @@ ${recentSummary}
         document.getElementById('geminiKeyInput').value = state.geminiKey;
         document.getElementById('openaiKeyInput').value = state.openaiKey;
         document.getElementById('yfProxyInput').value = state.yfProxyUrl;
+        document.getElementById('stockSearchKvUrlInput').value = state.stockSearchKvUrl;
         updateMoomooOAuthUi();
       };
       document.getElementById('openApiModalBtn').addEventListener('click', () => {
@@ -3886,6 +4049,9 @@ ${recentSummary}
       document.getElementById('cancelApiModalBtn').addEventListener('click', closeModal);
       document.getElementById('autoDetectProxyBtn').addEventListener('click', () => {
         autoDetectWorkingProxy();
+      });
+      document.getElementById('testStockKvBtn').addEventListener('click', () => {
+        testStockSearchKv();
       });
       document.getElementById('moomooOAuthLoginBtn').addEventListener('click', () => {
         startMoomooOAuth();
@@ -3902,6 +4068,7 @@ ${recentSummary}
         const gKey = document.getElementById('geminiKeyInput').value.trim();
         const oKey = document.getElementById('openaiKeyInput').value.trim();
         const proxy = document.getElementById('yfProxyInput').value.trim();
+        const stockKvUrl = document.getElementById('stockSearchKvUrlInput').value.trim().replace(/\/+$/, '');
         state.apiKey = key;
         state.moomooClientId = mmCid;
         state.moomooProxyUrl = mmProxy;
@@ -3909,6 +4076,7 @@ ${recentSummary}
         state.geminiKey = gKey;
         state.openaiKey = oKey;
         state.yfProxyUrl = proxy;
+        state.stockSearchKvUrl = stockKvUrl;
         saveStoredApiKey(key);
         saveStoredMoomooClientId(mmCid);
         saveStoredMoomooProxy(mmProxy);
@@ -3916,6 +4084,7 @@ ${recentSummary}
         saveStoredGeminiKey(gKey);
         saveStoredOpenaiKey(oKey);
         saveStoredYfProxy(proxy);
+        saveStoredStockSearchKvUrl(stockKvUrl);
         state.seriesCache = {};
         state.aiCache = {};
         updateMoomooOAuthUi();
@@ -4001,32 +4170,67 @@ ${recentSummary}
         showToast('ログアウトしました', 'info');
       });
 
-      const mJumpWl = document.getElementById('mobileJumpWatchlistBtn');
-      if (mJumpWl) {
-        mJumpWl.addEventListener('click', () => {
-          const wl = document.getElementById('watchlistSection');
-          if (wl) wl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const setActiveNavTab = target => {
+        document.querySelectorAll('.app-nav-btn').forEach(btn => {
+          const isMatch = btn.dataset.navTarget === target;
+          const isPc = Boolean(btn.closest('#pcLeftNav'));
+          if (isPc) {
+            btn.className = isMatch
+              ? 'app-nav-btn w-full h-[60px] shrink-0 flex flex-col items-center justify-center gap-1 px-1 rounded-xl text-[10px] font-semibold bg-blue-600/20 text-blue-200 border border-blue-500/40 transition relative'
+              : 'app-nav-btn w-full h-[60px] shrink-0 flex flex-col items-center justify-center gap-1 px-1 rounded-xl text-[10px] font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition relative';
+          } else {
+            btn.className = isMatch
+              ? 'app-nav-btn h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-semibold bg-blue-600/20 text-blue-200 border border-blue-500/40 active:bg-blue-600/30 transition relative'
+              : 'app-nav-btn h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-medium text-slate-300 active:bg-slate-800 transition relative';
+          }
         });
-      }
-      const mJumpChart = document.getElementById('mobileJumpChartBtn');
-      if (mJumpChart) {
-        mJumpChart.addEventListener('click', () => {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-      }
-      const mJumpAi = document.getElementById('mobileJumpAiBtn');
-      if (mJumpAi) {
-        mJumpAi.addEventListener('click', () => {
-          const aiSec = document.getElementById('aiAnalysisSection');
-          if (aiSec) aiSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-      }
+      };
+
+      window.switchAppTab = target => {
+        if (target === 'settings') {
+          populateApiModalFields();
+          apiModal.classList.remove('hidden');
+          return;
+        }
+        state.activeTab = target;
+        setActiveNavTab(target);
+
+        const wlEl = document.getElementById('watchlistSection');
+        const mainSec = document.getElementById('mainContentSection');
+        const chartSec = document.getElementById('chartSection');
+        const chartCard = document.getElementById('chartCardWrapper');
+        const aiSec = document.getElementById('aiAnalysisSection');
+        const mmSec = document.getElementById('moomooTapePanel');
+
+        if (wlEl) wlEl.classList.toggle('hidden', target !== 'watchlist');
+        if (mainSec) mainSec.classList.toggle('hidden', target === 'watchlist');
+        if (chartSec) chartSec.classList.toggle('hidden', target !== 'chart');
+        if (chartCard) chartCard.classList.toggle('hidden', target !== 'chart');
+        if (aiSec) aiSec.classList.toggle('hidden', target !== 'ai');
+        if (mmSec) mmSec.classList.toggle('hidden', target !== 'orderbook');
+
+        window.scrollTo({ top: 0, behavior: 'auto' });
+
+        if (target === 'chart') {
+          requestAnimationFrame(() => drawAllCharts());
+        } else if (target === 'orderbook' && (state.provider !== 'moomoo' || !state.moomooToken)) {
+          const bookEl = document.getElementById('moomooOrderBookBody');
+          const tickEl = document.getElementById('moomooTickerBody');
+          const statusEl = document.getElementById('moomooTapeStatus');
+          if (statusEl) statusEl.textContent = 'Moomoo未接続';
+          if (bookEl) bookEl.innerHTML = '<div class="text-slate-400 text-center py-6">「設定 → 使う証券 / API」でMoomoo証券を接続すると板情報が表示されます</div>';
+          if (tickEl) tickEl.innerHTML = '<div class="text-slate-400 text-center py-6">「設定 → 使う証券 / API」でMoomoo証券を接続すると歩み値が表示されます</div>';
+        }
+      };
+
+      document.querySelectorAll('[data-nav-target]').forEach(btn => {
+        btn.addEventListener('click', () => window.switchAppTab(btn.dataset.navTarget));
+      });
       const mBackChart = document.getElementById('mobileBackToChartBtn');
       if (mBackChart) {
-        mBackChart.addEventListener('click', () => {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
+        mBackChart.addEventListener('click', () => window.switchAppTab('chart'));
       }
+      window.switchAppTab(state.activeTab);
 
       window.addEventListener('resize', () => drawAllCharts());
     }
@@ -4077,6 +4281,7 @@ ${recentSummary}
       state.geminiKey = loadStoredGeminiKey();
       state.openaiKey = loadStoredOpenaiKey();
       state.yfProxyUrl = loadStoredYfProxy();
+      state.stockSearchKvUrl = loadStoredStockSearchKvUrl();
       applyTheme(loadStoredTheme(), false);
       document.getElementById('providerSelect').value = state.provider;
       document.getElementById('aiEngineSelect').value = state.aiProvider;
