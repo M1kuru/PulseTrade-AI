@@ -63,6 +63,118 @@
     .live-dot {
       animation: pulseDot 1.8s infinite ease-in-out;
     }
+
+    /* Light Mode Theme Overrides */
+    html.theme-light body {
+      background-color: #f1f5f9 !important;
+      color: #0f172a !important;
+    }
+    html.theme-light ::-webkit-scrollbar-track { background: #e2e8f0; }
+    html.theme-light ::-webkit-scrollbar-thumb { background: #94a3b8; }
+    html.theme-light ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    html.theme-light .bg-terminal-bg,
+    html.theme-light .bg-terminal-bg\/80,
+    html.theme-light .bg-terminal-bg\/70,
+    html.theme-light .bg-terminal-bg\/60,
+    html.theme-light .bg-terminal-bg\/40 {
+      background-color: #f8fafc !important;
+    }
+    html.theme-light .bg-terminal-card,
+    html.theme-light .bg-terminal-card\/95 {
+      background-color: #ffffff !important;
+    }
+    html.theme-light .bg-terminal-panel,
+    html.theme-light .bg-terminal-panel\/95 {
+      background-color: #ffffff !important;
+    }
+    html.theme-light .bg-slate-800,
+    html.theme-light .bg-slate-800\/80,
+    html.theme-light .bg-slate-900 {
+      background-color: #e2e8f0 !important;
+      color: #1e293b !important;
+    }
+    html.theme-light option.bg-slate-900 {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+    }
+    html.theme-light .border-terminal-border,
+    html.theme-light .border-terminal-border\/70,
+    html.theme-light .border-slate-700,
+    html.theme-light .border-slate-700\/80,
+    html.theme-light .border-slate-600,
+    html.theme-light .border-slate-800 {
+      border-color: #cbd5e1 !important;
+    }
+    html.theme-light .divide-slate-800 > * + * {
+      border-color: #e2e8f0 !important;
+    }
+    html.theme-light .hover\:bg-terminal-hover:hover,
+    html.theme-light .hover\:bg-slate-700:hover,
+    html.theme-light .hover\:bg-slate-800:hover {
+      background-color: #e2e8f0 !important;
+    }
+    html.theme-light .text-white {
+      color: #0f172a !important;
+    }
+    html.theme-light .text-slate-100,
+    html.theme-light .text-slate-200 {
+      color: #1e293b !important;
+    }
+    html.theme-light .text-slate-300 {
+      color: #334155 !important;
+    }
+    html.theme-light .text-slate-400 {
+      color: #475569 !important;
+    }
+    html.theme-light .text-slate-500 {
+      color: #64748b !important;
+    }
+    html.theme-light input,
+    html.theme-light select,
+    html.theme-light textarea {
+      color: #0f172a !important;
+    }
+    html.theme-light input::placeholder {
+      color: #94a3b8 !important;
+    }
+    /* Keep white text on solid accent buttons */
+    html.theme-light .bg-blue-600,
+    html.theme-light .bg-indigo-600,
+    html.theme-light .bg-orange-600,
+    html.theme-light .bg-emerald-600,
+    html.theme-light .bg-rose-600,
+    html.theme-light .timeframe-btn.active {
+      color: #ffffff !important;
+    }
+    html.theme-light .bg-blue-600 .text-white,
+    html.theme-light .bg-indigo-600 .text-white,
+    html.theme-light .bg-orange-600 .text-white,
+    html.theme-light .timeframe-btn.active .text-white {
+      color: #ffffff !important;
+    }
+    html.theme-light .chart-type-btn.active {
+      background-color: #dbeafe !important;
+      color: #1d4ed8 !important;
+      border-color: #3b82f6 !important;
+    }
+    html.theme-light .text-emerald-300,
+    html.theme-light .text-emerald-400 { color: #059669 !important; }
+    html.theme-light .text-green-400 { color: #16a34a !important; }
+    html.theme-light .text-rose-300,
+    html.theme-light .text-rose-400,
+    html.theme-light .text-red-400 { color: #dc2626 !important; }
+    html.theme-light .text-cyan-300,
+    html.theme-light .text-cyan-400 { color: #0284c7 !important; }
+    html.theme-light .text-amber-300 { color: #b45309 !important; }
+    html.theme-light .text-orange-200,
+    html.theme-light .text-orange-300 { color: #c2410c !important; }
+    html.theme-light .text-purple-200,
+    html.theme-light .text-purple-300 { color: #7e22ce !important; }
+    html.theme-light .text-indigo-200,
+    html.theme-light .text-indigo-300 { color: #4338ca !important; }
+    html.theme-light .text-blue-200,
+    html.theme-light .text-blue-300 { color: #1d4ed8 !important; }
+    html.theme-light .text-blue-100 { color: #1e40af !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased overflow-x-hidden selection:bg-blue-500/30">
@@ -109,16 +221,6 @@
           <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-terminal-panel border border-slate-700 rounded-xl shadow-2xl max-h-80 overflow-y-auto z-50 divide-y divide-slate-800"></div>
         </div>
 
-        <!-- Data Provider Selector -->
-        <div class="flex items-center gap-1.5 bg-terminal-bg border border-terminal-border rounded-lg px-2.5 py-1.5 sm:py-1 flex-1 sm:flex-initial justify-center">
-          <i data-lucide="database" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i>
-          <select id="providerSelect" class="bg-transparent text-xs font-medium text-slate-200 outline-none cursor-pointer">
-            <option value="twelvedata" class="bg-slate-900">Twelve Data</option>
-            <option value="yahoo" class="bg-slate-900">Yahoo Finance</option>
-            <option value="moomoo" class="bg-slate-900">Moomoo証券</option>
-          </select>
-        </div>
-
         <!-- Real-time Live Auto Refresh -->
         <div class="flex items-center gap-1.5 bg-terminal-bg border border-terminal-border rounded-lg px-2 py-1.5 sm:py-1">
           <button id="liveToggleBtn" type="button" title="リアルタイム自動更新 ON/OFF" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition">
@@ -140,24 +242,14 @@
           </button>
         </div>
 
-        <!-- API Key Button -->
+        <!-- Unified Settings Button (Broker / API / Account) -->
         <button
           id="openApiModalBtn"
           type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition shrink-0"
         >
-          <i data-lucide="key-round" class="w-3.5 h-3.5 text-cyan-400"></i>
-          <span>API設定</span>
-        </button>
-
-        <!-- Account / Sync Button -->
-        <button
-          id="openAccountModalBtn"
-          type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
-        >
-          <i data-lucide="user-circle-2" class="w-3.5 h-3.5 text-indigo-400"></i>
-          <span id="accountBtnLabel">アカウント</span>
+          <i data-lucide="settings" class="w-3.5 h-3.5 text-cyan-400"></i>
+          <span>設定</span>
         </button>
       </div>
     </div>
@@ -554,193 +646,240 @@
     </section>
   </main>
 
-  <!-- API Settings Modal -->
+  <!-- Unified Settings Modal (Broker / API / Account) -->
   <div id="apiModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-terminal-card border border-slate-700 rounded-2xl max-w-md w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto">
-      <div class="flex items-center justify-between px-5 py-4 border-b border-terminal-border shrink-0">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-terminal-border shrink-0">
         <h3 class="text-base font-bold text-white flex items-center gap-2">
-          <i data-lucide="key-round" class="w-4 h-4 text-cyan-400"></i>
-          API・取得先設定
+          <i data-lucide="settings" class="w-4 h-4 text-cyan-400"></i>
+          設定
         </h3>
         <button id="closeApiModalBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <div class="p-5 overflow-y-auto space-y-4 flex-1 overscroll-contain">
-      <p class="text-xs text-slate-300 leading-relaxed">
-        取得先（Twelve Data / Moomoo証券 / Yahoo Finance）やAI分析キーの接続設定を行います。設定はブラウザのローカルストレージにのみ保存されます。
-      </p>
-      <div class="space-y-2">
-        <label for="apiKeyInput" class="block text-xs font-medium text-slate-300">Twelve Data API Key</label>
-        <input
-          id="apiKeyInput"
-          type="password"
-          placeholder="例: a1b2c3d4e5f6..."
-          class="w-full bg-terminal-bg border border-terminal-border focus:border-blue-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
-        />
-        <p class="text-[11px] text-slate-400">
-          ※ Twelve Data 無料プランは毎分8リクエスト・1日800リクエストまで対応（10分足は5分足を自動合成）。
-        </p>
-      </div>
-      <div class="space-y-2 pt-2 border-t border-terminal-border">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-orange-300">Moomoo証券 アカウント認証（OAuth 2.1 + PKCE）</span>
-          <span id="moomooOAuthStatus" class="text-[11px] font-mono text-slate-400">未接続</span>
+
+      <!-- Settings Tabs -->
+      <div class="px-5 pt-3 pb-2 border-b border-terminal-border shrink-0 bg-terminal-bg/40">
+        <div class="grid grid-cols-3 gap-1 bg-terminal-bg p-1 rounded-lg border border-terminal-border">
+          <button type="button" data-settings-tab="broker" class="settings-tab-btn py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white transition">使う証券</button>
+          <button type="button" data-settings-tab="api" class="settings-tab-btn py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition">API</button>
+          <button type="button" data-settings-tab="account" class="settings-tab-btn py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition">アカウント</button>
         </div>
-        <div class="space-y-1">
-          <label for="moomooClientIdInput" class="block text-[11px] text-slate-400">OAuth Client ID（<code class="text-slate-300">oauth2/register</code> で発行）</label>
-          <div class="flex gap-2">
-            <input
-              id="moomooClientIdInput"
-              type="text"
-              placeholder="例: 4a8bcd69-e915-4778-9583-..."
-              class="flex-1 min-w-0 bg-terminal-bg border border-terminal-border focus:border-orange-500 rounded-lg px-3 py-1.5 text-xs text-white font-mono outline-none"
-            />
-            <button
-              id="moomooOAuthLoginBtn"
-              type="button"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-orange-600 hover:bg-orange-500 text-white transition shrink-0"
-            >
-              moomooでログイン
+      </div>
+
+      <!-- Theme Switcher (Dark / Light) -->
+      <div class="px-5 py-2.5 border-b border-terminal-border shrink-0 flex items-center justify-between gap-2 bg-terminal-card">
+        <span class="text-xs font-medium text-slate-300">外観モード</span>
+        <div class="inline-flex bg-terminal-bg p-0.5 rounded-lg border border-terminal-border gap-0.5">
+          <button id="themeDarkBtn" type="button" class="px-3 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white transition inline-flex items-center gap-1">
+            <span>🌙</span><span>ダーク</span>
+          </button>
+          <button id="themeLightBtn" type="button" class="px-3 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white transition inline-flex items-center gap-1">
+            <span>☀️</span><span>ライト</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 flex-1 overscroll-contain">
+        <!-- Tab 1: Broker / Data Provider -->
+        <div id="settingsTabBroker" class="space-y-3">
+          <p class="text-xs text-slate-300 leading-relaxed">
+            株価・ローソク足データの取得元（証券・API）を選択してください。
+          </p>
+          <div class="space-y-1.5">
+            <label for="providerSelect" class="block text-xs font-medium text-slate-300">使用する証券・データ元</label>
+            <select id="providerSelect" class="w-full bg-terminal-bg border border-terminal-border focus:border-blue-500 rounded-lg px-3 py-2 text-sm font-medium text-white outline-none cursor-pointer">
+              <option value="twelvedata" class="bg-slate-900">Twelve Data</option>
+              <option value="yahoo" class="bg-slate-900">Yahoo Finance</option>
+              <option value="moomoo" class="bg-slate-900">Moomoo証券</option>
+            </select>
+          </div>
+          <div class="space-y-2 pt-1">
+            <button type="button" data-quick-provider="moomoo" class="w-full text-left p-3 rounded-xl bg-terminal-bg hover:bg-terminal-hover border border-terminal-border hover:border-orange-500/50 transition">
+              <div class="text-xs font-semibold text-orange-300">Moomoo証券（OpenAPI / OAuth）</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">日本株・米国株（23時間取引対応）、板情報・歩み値に対応</div>
             </button>
-            <button
-              id="moomooOAuthLogoutBtn"
-              type="button"
-              class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition shrink-0"
-            >
-              解除
+            <button type="button" data-quick-provider="yahoo" class="w-full text-left p-3 rounded-xl bg-terminal-bg hover:bg-terminal-hover border border-terminal-border hover:border-purple-500/50 transition">
+              <div class="text-xs font-semibold text-purple-300">Yahoo Finance</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">APIキー不要（CORSプロキシ自動切替）</div>
+            </button>
+            <button type="button" data-quick-provider="twelvedata" class="w-full text-left p-3 rounded-xl bg-terminal-bg hover:bg-terminal-hover border border-terminal-border hover:border-blue-500/50 transition">
+              <div class="text-xs font-semibold text-cyan-300">Twelve Data</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">APIキーで安定取得（無料プランは毎分8リクエスト）</div>
             </button>
           </div>
         </div>
-        <div class="space-y-1">
-          <label for="moomooProxyInput" class="block text-[11px] text-slate-400">Moomoo API 中継プロキシURL（CORS対策・Cloudflare Workers等）</label>
-          <input
-            id="moomooProxyInput"
-            type="text"
-            placeholder="例: https://moomoo-proxy.〇〇.workers.dev"
-            class="w-full bg-terminal-bg border border-terminal-border focus:border-orange-500 rounded-lg px-3 py-1.5 text-xs text-white font-mono outline-none"
-          />
+
+        <!-- Tab 2: API Settings -->
+        <div id="settingsTabApi" class="hidden space-y-4">
+          <p class="text-xs text-slate-300 leading-relaxed">
+            各サービスやAI分析（Gemini / ChatGPT）のAPIキーを設定します。設定はブラウザに保存されます。
+          </p>
+          <div class="space-y-2">
+            <label for="apiKeyInput" class="block text-xs font-medium text-slate-300">Twelve Data API Key</label>
+            <input
+              id="apiKeyInput"
+              type="password"
+              placeholder="例: a1b2c3d4e5f6..."
+              class="w-full bg-terminal-bg border border-terminal-border focus:border-blue-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
+            />
+            <p class="text-[11px] text-slate-400">
+              ※ Twelve Data 無料プランは毎分8リクエスト・1日800リクエストまで対応（10分足は5分足を自動合成）。
+            </p>
+          </div>
+          <div class="space-y-2 pt-2 border-t border-terminal-border">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-orange-300">Moomoo証券 アカウント認証（OAuth 2.1 + PKCE）</span>
+              <span id="moomooOAuthStatus" class="text-[11px] font-mono text-slate-400">未接続</span>
+            </div>
+            <div class="space-y-1">
+              <label for="moomooClientIdInput" class="block text-[11px] text-slate-400">OAuth Client ID（<code class="text-slate-300">oauth2/register</code> で発行）</label>
+              <div class="flex gap-2">
+                <input
+                  id="moomooClientIdInput"
+                  type="text"
+                  placeholder="例: 4a8bcd69-e915-4778-9583-..."
+                  class="flex-1 min-w-0 bg-terminal-bg border border-terminal-border focus:border-orange-500 rounded-lg px-3 py-1.5 text-xs text-white font-mono outline-none"
+                />
+                <button
+                  id="moomooOAuthLoginBtn"
+                  type="button"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-orange-600 hover:bg-orange-500 text-white transition shrink-0"
+                >
+                  moomooでログイン
+                </button>
+                <button
+                  id="moomooOAuthLogoutBtn"
+                  type="button"
+                  class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition shrink-0"
+                >
+                  解除
+                </button>
+              </div>
+            </div>
+            <div class="space-y-1">
+              <label for="moomooProxyInput" class="block text-[11px] text-slate-400">Moomoo API 中継プロキシURL（CORS対策・Cloudflare Workers等）</label>
+              <input
+                id="moomooProxyInput"
+                type="text"
+                placeholder="例: https://moomoo-proxy.〇〇.workers.dev"
+                class="w-full bg-terminal-bg border border-terminal-border focus:border-orange-500 rounded-lg px-3 py-1.5 text-xs text-white font-mono outline-none"
+              />
+            </div>
+            <div class="space-y-1">
+              <label for="moomooTokenInput" class="block text-[11px] text-slate-400">Moomoo証券 OpenAPI Access Token（Bearer・自動取得または手動入力）</label>
+              <input
+                id="moomooTokenInput"
+                type="password"
+                placeholder="OAuthログインで自動設定されます（手動貼り付けも可）"
+                class="w-full bg-terminal-bg border border-terminal-border focus:border-orange-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
+              />
+            </div>
+            <p class="text-[11px] text-slate-400">
+              ※ ログイン後の戻り先URLは現在のページ（<code id="moomooRedirectPreview" class="text-slate-300"></code>）を自動使用します。トークンは期限前に自動更新されます。
+            </p>
+          </div>
+          <div class="space-y-1.5 pt-2 border-t border-terminal-border">
+            <label for="geminiKeyInput" class="block text-xs font-medium text-slate-300">Gemini API Key（AI銘柄詳細分析用）</label>
+            <input
+              id="geminiKeyInput"
+              type="password"
+              placeholder="例: AIzaSy..."
+              class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
+            />
+            <p class="text-[11px] text-slate-400">
+              ※ 設定すると Gemini (gemini-3.5-flash-lite / 3.6-flash) が株価推移と指標を深く考察して売買提案を生成します。
+            </p>
+          </div>
+          <div class="space-y-1.5 pt-2 border-t border-terminal-border">
+            <label for="openaiKeyInput" class="block text-xs font-medium text-slate-300">ChatGPT (OpenAI) API Key（AI銘柄詳細分析用）</label>
+            <input
+              id="openaiKeyInput"
+              type="password"
+              placeholder="例: sk-proj-..."
+              class="w-full bg-terminal-bg border border-terminal-border focus:border-emerald-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
+            />
+            <p class="text-[11px] text-slate-400">
+              ※ 設定してAIエンジンを「ChatGPT (OpenAI)」に切り替えると、OpenAIモデルが銘柄分析を行います。
+            </p>
+          </div>
+          <div class="space-y-1.5 pt-2 border-t border-terminal-border">
+            <div class="flex items-center justify-between">
+              <label for="yfProxyInput" class="block text-xs font-medium text-slate-300">Yahoo Finance CORSプロキシURL</label>
+              <button id="autoDetectProxyBtn" type="button" class="text-[11px] px-2 py-0.5 rounded bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/40 transition">
+                自動取得・テスト
+              </button>
+            </div>
+            <input
+              id="yfProxyInput"
+              type="text"
+              placeholder="空欄時は有効なプロキシを自動選択します"
+              class="w-full bg-terminal-bg border border-terminal-border focus:border-blue-500 rounded-lg px-3 py-2 text-xs text-white font-mono outline-none"
+            />
+            <p id="proxyStatusHint" class="text-[11px] text-slate-400">
+              ※ 空欄のままでも複数の公開CORSプロキシ（corsproxy.io / allorigins / codetabs）から接続可能なURLを自動取得して使用します。
+            </p>
+          </div>
         </div>
-        <div class="space-y-1">
-          <label for="moomooTokenInput" class="block text-[11px] text-slate-400">Moomoo証券 OpenAPI Access Token（Bearer・自動取得または手動入力）</label>
-          <input
-            id="moomooTokenInput"
-            type="password"
-            placeholder="OAuthログインで自動設定されます（手動貼り付けも可）"
-            class="w-full bg-terminal-bg border border-terminal-border focus:border-orange-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
-          />
+
+        <!-- Tab 3: Account & Cloud Sync -->
+        <div id="settingsTabAccount" class="hidden space-y-4">
+          <div class="flex items-center justify-between text-xs text-slate-300">
+            <span>アカウント状態:</span>
+            <span id="accountBtnLabel" class="font-mono text-indigo-300">未ログイン</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            同一アカウントでログインすると、ウォッチリスト（並べ替え順含む）と各種API設定を引き継げます。他端末とも同期する場合はクラウド同期URL（Cloudflare Workers + KV）を設定してください。
+          </p>
+
+          <div id="accountLoggedOutView" class="space-y-3">
+            <div class="grid grid-cols-2 gap-1 bg-terminal-bg p-1 rounded-lg border border-terminal-border">
+              <button id="authTabLogin" type="button" class="py-1.5 rounded-md text-xs font-semibold bg-indigo-600 text-white transition">ログイン</button>
+              <button id="authTabRegister" type="button" class="py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition">新規アカウント作成</button>
+            </div>
+            <div class="space-y-1">
+              <label for="authUserIdInput" class="block text-xs font-medium text-slate-300">ユーザーID</label>
+              <input id="authUserIdInput" type="text" placeholder="例: mikuru_trade" class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none" />
+            </div>
+            <div class="space-y-1">
+              <label for="authPasswordInput" class="block text-xs font-medium text-slate-300">パスワード</label>
+              <input id="authPasswordInput" type="password" placeholder="6文字以上を推奨" class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none" />
+            </div>
+            <div class="space-y-1 pt-1 border-t border-terminal-border">
+              <label for="authSyncUrlInput" class="block text-xs font-medium text-slate-300">クラウド同期サーバーURL（任意・別端末引き継ぎ用）</label>
+              <input id="authSyncUrlInput" type="text" placeholder="例: https://pulsetrade-sync.〇〇.workers.dev" class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-1.5 text-xs text-white font-mono outline-none" />
+              <p class="text-[11px] text-slate-400">※ 空欄時はこのブラウザ内のローカルアカウントとして保存されます。</p>
+            </div>
+            <button id="authSubmitBtn" type="button" class="w-full py-2.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+              ログインして設定を引き継ぐ
+            </button>
+          </div>
+
+          <div id="accountLoggedInView" class="hidden space-y-3">
+            <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs text-indigo-300 font-semibold" id="accountSignedInUser">@user</div>
+                <div class="text-[11px] text-slate-400 break-all" id="accountSyncModeLabel">ローカル保存</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">ログイン中</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="syncPushBtn" type="button" class="py-2 px-3 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition">今すぐ保存（同期）</button>
+              <button id="syncPullBtn" type="button" class="py-2 px-3 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">最新を再読込</button>
+            </div>
+            <button id="authLogoutBtn" type="button" class="w-full py-2 rounded-lg text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition">
+              ログアウト
+            </button>
+          </div>
         </div>
-        <p class="text-[11px] text-slate-400">
-          ※ ログイン後の戻り先URLは現在のページ（<code id="moomooRedirectPreview" class="text-slate-300"></code>）を自動使用します。トークンは期限前に自動更新されます。
-        </p>
       </div>
-      <div class="space-y-1.5 pt-2 border-t border-terminal-border">
-        <label for="geminiKeyInput" class="block text-xs font-medium text-slate-300">Gemini API Key（AI銘柄詳細分析用）</label>
-        <input
-          id="geminiKeyInput"
-          type="password"
-          placeholder="例: AIzaSy..."
-          class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
-        />
-        <p class="text-[11px] text-slate-400">
-          ※ 設定すると Gemini (gemini-3.5-flash-lite / 3.6-flash) が株価推移と指標を深く考察して売買提案を生成します。
-        </p>
-      </div>
-      <div class="space-y-1.5 pt-2 border-t border-terminal-border">
-        <label for="openaiKeyInput" class="block text-xs font-medium text-slate-300">ChatGPT (OpenAI) API Key（AI銘柄詳細分析用）</label>
-        <input
-          id="openaiKeyInput"
-          type="password"
-          placeholder="例: sk-proj-..."
-          class="w-full bg-terminal-bg border border-terminal-border focus:border-emerald-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none"
-        />
-        <p class="text-[11px] text-slate-400">
-          ※ 設定してAIエンジンを「ChatGPT (OpenAI)」に切り替えると、OpenAIモデルが銘柄分析を行います。
-        </p>
-      </div>
-      <div class="space-y-1.5 pt-2 border-t border-terminal-border">
-        <div class="flex items-center justify-between">
-          <label for="yfProxyInput" class="block text-xs font-medium text-slate-300">Yahoo Finance CORSプロキシURL</label>
-          <button id="autoDetectProxyBtn" type="button" class="text-[11px] px-2 py-0.5 rounded bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/40 transition">
-            自動取得・テスト
-          </button>
-        </div>
-        <input
-          id="yfProxyInput"
-          type="text"
-          placeholder="空欄時は有効なプロキシを自動選択します"
-          class="w-full bg-terminal-bg border border-terminal-border focus:border-blue-500 rounded-lg px-3 py-2 text-xs text-white font-mono outline-none"
-        />
-        <p id="proxyStatusHint" class="text-[11px] text-slate-400">
-          ※ 空欄のままでも複数の公開CORSプロキシ（corsproxy.io / allorigins / codetabs）から接続可能なURLを自動取得して使用します。
-        </p>
-      </div>
-      </div>
-      <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3.5 border-t border-terminal-border bg-terminal-card shrink-0">
+
+      <div id="settingsModalFooter" class="flex flex-wrap items-center justify-end gap-2 px-5 py-3.5 border-t border-terminal-border bg-terminal-card shrink-0">
         <div class="flex gap-2">
-          <button id="cancelApiModalBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">キャンセル</button>
+          <button id="cancelApiModalBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">閉じる</button>
           <button id="saveApiKeyBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition">
             保存して接続
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Account & Cloud Sync Modal -->
-  <div id="accountModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-    <div class="bg-terminal-card border border-slate-700 rounded-2xl max-w-md w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto">
-      <div class="flex items-center justify-between px-5 py-4 border-b border-terminal-border shrink-0">
-        <h3 class="text-base font-bold text-white flex items-center gap-2">
-          <i data-lucide="user-circle-2" class="w-4 h-4 text-indigo-400"></i>
-          アカウント・設定引き継ぎ
-        </h3>
-        <button id="closeAccountModalBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <div class="p-5 overflow-y-auto space-y-4 flex-1 overscroll-contain">
-        <p class="text-xs text-slate-300 leading-relaxed">
-          同一アカウントでログインすると、ウォッチリスト（並べ替え順含む）と各種API設定を引き継げます。他端末とも同期する場合はクラウド同期URL（Cloudflare Workers + KV）を設定してください。
-        </p>
-
-        <div id="accountLoggedOutView" class="space-y-3">
-          <div class="grid grid-cols-2 gap-1 bg-terminal-bg p-1 rounded-lg border border-terminal-border">
-            <button id="authTabLogin" type="button" class="py-1.5 rounded-md text-xs font-semibold bg-indigo-600 text-white transition">ログイン</button>
-            <button id="authTabRegister" type="button" class="py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition">新規アカウント作成</button>
-          </div>
-          <div class="space-y-1">
-            <label for="authUserIdInput" class="block text-xs font-medium text-slate-300">ユーザーID</label>
-            <input id="authUserIdInput" type="text" placeholder="例: mikuru_trade" class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none" />
-          </div>
-          <div class="space-y-1">
-            <label for="authPasswordInput" class="block text-xs font-medium text-slate-300">パスワード</label>
-            <input id="authPasswordInput" type="password" placeholder="6文字以上を推奨" class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none" />
-          </div>
-          <div class="space-y-1 pt-1 border-t border-terminal-border">
-            <label for="authSyncUrlInput" class="block text-xs font-medium text-slate-300">クラウド同期サーバーURL（任意・別端末引き継ぎ用）</label>
-            <input id="authSyncUrlInput" type="text" placeholder="例: https://pulsetrade-sync.〇〇.workers.dev" class="w-full bg-terminal-bg border border-terminal-border focus:border-indigo-500 rounded-lg px-3 py-1.5 text-xs text-white font-mono outline-none" />
-            <p class="text-[11px] text-slate-400">※ 空欄時はこのブラウザ内のローカルアカウントとして保存されます。</p>
-          </div>
-          <button id="authSubmitBtn" type="button" class="w-full py-2.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">
-            ログインして設定を引き継ぐ
-          </button>
-        </div>
-
-        <div id="accountLoggedInView" class="hidden space-y-3">
-          <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-between gap-2">
-            <div>
-              <div class="text-xs text-indigo-300 font-semibold" id="accountSignedInUser">@user</div>
-              <div class="text-[11px] text-slate-400" id="accountSyncModeLabel">ローカル保存</div>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">ログイン中</span>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="syncPushBtn" type="button" class="py-2 px-3 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition">今すぐ保存（同期）</button>
-            <button id="syncPullBtn" type="button" class="py-2 px-3 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">最新を再読込</button>
-          </div>
-          <button id="authLogoutBtn" type="button" class="w-full py-2 rounded-lg text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition">
-            ログアウト
           </button>
         </div>
       </div>
@@ -848,6 +987,7 @@
       accountAuthHash: '',
       accountSyncUrl: '',
       authMode: 'login',
+      theme: 'dark',
       aiProvider: 'gemini', // 'gemini' | 'openai'
       geminiKey: '',
       openaiKey: '',
@@ -910,6 +1050,45 @@
       if (typeof scheduleAccountSync === 'function') scheduleAccountSync();
     }
 
+    function loadStoredTheme() {
+      try { return localStorage.getItem('pulsetrade_theme_v1') === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; }
+    }
+
+    function saveStoredTheme(theme) {
+      try { localStorage.setItem('pulsetrade_theme_v1', theme === 'light' ? 'light' : 'dark'); } catch (e) { /* ignore */ }
+    }
+
+    function applyTheme(theme, persist = true) {
+      const next = theme === 'light' ? 'light' : 'dark';
+      state.theme = next;
+      const htmlEl = document.documentElement;
+      if (next === 'light') {
+        htmlEl.classList.remove('dark');
+        htmlEl.classList.add('theme-light');
+      } else {
+        htmlEl.classList.remove('theme-light');
+        htmlEl.classList.add('dark');
+      }
+      const dBtn = document.getElementById('themeDarkBtn');
+      const lBtn = document.getElementById('themeLightBtn');
+      if (dBtn && lBtn) {
+        if (next === 'dark') {
+          dBtn.className = 'px-3 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white transition inline-flex items-center gap-1';
+          lBtn.className = 'px-3 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white transition inline-flex items-center gap-1';
+        } else {
+          lBtn.className = 'px-3 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white transition inline-flex items-center gap-1';
+          dBtn.className = 'px-3 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white transition inline-flex items-center gap-1';
+        }
+      }
+      if (persist) {
+        saveStoredTheme(next);
+        if (typeof scheduleAccountSync === 'function') scheduleAccountSync();
+      }
+      if (typeof drawAllCharts === 'function' && state.activeBars && state.activeBars.length > 0) {
+        drawAllCharts();
+      }
+    }
+
     function loadStoredAccountSession() {
       try {
         const raw = localStorage.getItem('pulsetrade_session_v1');
@@ -955,6 +1134,7 @@
         geminiKey: state.geminiKey,
         openaiKey: state.openaiKey,
         yfProxyUrl: state.yfProxyUrl,
+        theme: state.theme,
         updatedAt: Date.now()
       };
     }
@@ -977,6 +1157,7 @@
       if (typeof p.geminiKey === 'string') { state.geminiKey = p.geminiKey; saveStoredGeminiKey(p.geminiKey); }
       if (typeof p.openaiKey === 'string') { state.openaiKey = p.openaiKey; saveStoredOpenaiKey(p.openaiKey); }
       if (typeof p.yfProxyUrl === 'string') { state.yfProxyUrl = p.yfProxyUrl; saveStoredYfProxy(p.yfProxyUrl); }
+      if (p.theme === 'light' || p.theme === 'dark') { applyTheme(p.theme, true); }
 
       const provSel = document.getElementById('providerSelect');
       if (provSel) provSel.value = state.provider;
@@ -1099,7 +1280,7 @@
           saveStoredAccountSession({ userId, authHash, syncUrl });
           if (!isReg && data.payload) applyUserSyncPayload(data.payload);
           updateAccountUi();
-          document.getElementById('accountModal').classList.add('hidden');
+          document.getElementById('apiModal').classList.add('hidden');
           showToast(isReg ? `@${userId} を作成してクラウド同期を開始しました` : `@${userId} でログインし設定を引き継ぎました`, 'success');
         } catch (err) {
           showToast(`認証エラー: ${err.message}`, 'warn');
@@ -1125,7 +1306,7 @@
         state.accountSyncUrl = '';
         saveStoredAccountSession({ userId, authHash, syncUrl: '' });
         updateAccountUi();
-        document.getElementById('accountModal').classList.add('hidden');
+        document.getElementById('apiModal').classList.add('hidden');
         showToast(isReg ? `@${userId} を作成しました` : `@${userId} でログインし設定を引き継ぎました`, 'success');
       }
     }
@@ -1343,6 +1524,8 @@
         const provSel = document.getElementById('providerSelect');
         if (provSel) provSel.value = 'moomoo';
         updateMoomooOAuthUi();
+        updateAccountUi();
+        if (state.accountSyncUrl) document.getElementById('authSyncUrlInput').value = state.accountSyncUrl;
         updateConnectionBadge();
         showToast('Moomooアカウント認証に成功しました', 'success');
       } catch (err) {
@@ -2736,9 +2919,10 @@
       const xAt = i => padL + ((i + 0.5) / bars.length) * plotW;
       const barW = Math.max(2, Math.min(14, (plotW / bars.length) * 0.68));
 
-      ctx.strokeStyle = '#1e293b';
+      const isLightTheme = state.theme === 'light';
+      ctx.strokeStyle = isLightTheme ? '#e2e8f0' : '#1e293b';
       ctx.lineWidth = 1;
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = isLightTheme ? '#475569' : '#94a3b8';
       ctx.font = '11px JetBrains Mono, monospace';
       ctx.textAlign = 'left';
 
@@ -2930,7 +3114,7 @@
       const xAt = i => padL + ((i + 0.5) / macd.macdLine.length) * plotW;
       const zeroY = yAt(0);
 
-      ctx.strokeStyle = '#334155';
+      ctx.strokeStyle = state.theme === 'light' ? '#cbd5e1' : '#334155';
       ctx.beginPath(); ctx.moveTo(padL, zeroY); ctx.lineTo(w - padR, zeroY); ctx.stroke();
 
       const barW = Math.max(1.5, (plotW / macd.hist.length) * 0.6);
@@ -3746,7 +3930,49 @@ ${recentSummary}
         apiModal.classList.remove('hidden');
       });
 
-      const accountModal = document.getElementById('accountModal');
+      const setSettingsTab = tabName => {
+        const tabs = {
+          broker: document.getElementById('settingsTabBroker'),
+          api: document.getElementById('settingsTabApi'),
+          account: document.getElementById('settingsTabAccount')
+        };
+        Object.entries(tabs).forEach(([k, el]) => {
+          if (el) el.classList.toggle('hidden', k !== tabName);
+        });
+        const themeDarkBtn = document.getElementById('themeDarkBtn');
+      const themeLightBtn = document.getElementById('themeLightBtn');
+      if (themeDarkBtn) themeDarkBtn.addEventListener('click', () => {
+        applyTheme('dark', true);
+        showToast('ダークモードに切り替えました', 'info');
+      });
+      if (themeLightBtn) themeLightBtn.addEventListener('click', () => {
+        applyTheme('light', true);
+        showToast('ライトモードに切り替えました', 'info');
+      });
+
+      document.querySelectorAll('.settings-tab-btn').forEach(btn => {
+          const active = btn.dataset.settingsTab === tabName;
+          btn.className = active
+            ? 'settings-tab-btn py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white transition'
+            : 'settings-tab-btn py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white transition';
+        });
+        const saveBtn = document.getElementById('saveApiKeyBtn');
+        if (saveBtn) saveBtn.classList.toggle('hidden', tabName === 'account');
+      };
+      document.querySelectorAll('.settings-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => setSettingsTab(btn.dataset.settingsTab));
+      });
+      document.querySelectorAll('[data-quick-provider]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const prov = btn.dataset.quickProvider;
+          const sel = document.getElementById('providerSelect');
+          if (sel) {
+            sel.value = prov;
+            sel.dispatchEvent(new Event('change'));
+          }
+        });
+      });
+
       const setAuthTab = mode => {
         state.authMode = mode;
         const lBtn = document.getElementById('authTabLogin');
@@ -3762,12 +3988,6 @@ ${recentSummary}
           subBtn.textContent = '新規アカウントを作成';
         }
       };
-      document.getElementById('openAccountModalBtn').addEventListener('click', () => {
-        updateAccountUi();
-        if (state.accountSyncUrl) document.getElementById('authSyncUrlInput').value = state.accountSyncUrl;
-        accountModal.classList.remove('hidden');
-      });
-      document.getElementById('closeAccountModalBtn').addEventListener('click', () => accountModal.classList.add('hidden'));
       document.getElementById('authTabLogin').addEventListener('click', () => setAuthTab('login'));
       document.getElementById('authTabRegister').addEventListener('click', () => setAuthTab('register'));
       document.getElementById('authSubmitBtn').addEventListener('click', () => submitAccountAuth());
@@ -3857,6 +4077,7 @@ ${recentSummary}
       state.geminiKey = loadStoredGeminiKey();
       state.openaiKey = loadStoredOpenaiKey();
       state.yfProxyUrl = loadStoredYfProxy();
+      applyTheme(loadStoredTheme(), false);
       document.getElementById('providerSelect').value = state.provider;
       document.getElementById('aiEngineSelect').value = state.aiProvider;
       updateMoomooOAuthUi();
